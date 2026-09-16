@@ -1,0 +1,389 @@
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Check,
+  CopySimple,
+  Heart,
+  HeartStraight,
+  SpeakerHigh,
+  SpinnerGap,
+  Translate,
+} from "@phosphor-icons/react";
+
+const spring = { type: "spring", stiffness: 120, damping: 14 };
+
+const resultContainer = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: {
+      ...spring,
+      staggerChildren: 0.1,
+      delayChildren: 0.05,
+    },
+  },
+  exit: { opacity: 0, y: 12, transition: { duration: 0.2 } },
+};
+
+const resultItem = {
+  hidden: { opacity: 0, y: 28, scale: 0.94 },
+  show: { opacity: 1, y: 0, scale: 1, transition: spring },
+};
+
+const pillOffsets = [-1.5, 1.2, -0.8, 1.8, -1.1, 0.6];
+
+function TileButton({
+  children,
+  className = "",
+  tone = "orange",
+  disabled = false,
+  type = "button",
+  onClick,
+  ariaLabel,
+}) {
+  const tones = {
+    orange:
+      "border-orange-700 bg-orange-500 text-white hover:bg-orange-400 disabled:border-orange-300 disabled:bg-orange-200",
+    white:
+      "border-stone-800 bg-white text-stone-900 hover:bg-orange-50 disabled:border-stone-300 disabled:bg-stone-100",
+    mint: "border-emerald-800 bg-emerald-100 text-emerald-950 hover:bg-emerald-50",
+    rose: "border-rose-700 bg-rose-100 text-rose-700 hover:bg-rose-50",
+  };
+
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      className={`inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-b-4 px-5 py-3 font-extrabold transition-[transform,border-width,margin] duration-100 ease-out active:translate-y-1 active:border-b-2 disabled:cursor-not-allowed disabled:opacity-70 disabled:active:translate-y-0 disabled:active:border-b-4 ${tones[tone]} ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function sourceLabel(source) {
+  switch (source) {
+    case "gemini":
+      return "AI polished";
+    case "gemini+rules":
+      return "AI + street rules";
+    case "rules":
+      return "Street-polished";
+    default:
+      return null;
+  }
+}
+
+export default function TranslationScreen({
+  englishText,
+  setEnglishText,
+  loading,
+  breakdownLoading,
+  breakdownError,
+  error,
+  result,
+  copied,
+  favorited,
+  favoritesCount,
+  speakingId,
+  onTranslate,
+  onSpeak,
+  onCopy,
+  onToggleFavorite,
+  onOpenSaved,
+}) {
+  const isSpeakingPhrase = speakingId === "live-result-phrase";
+
+  return (
+    <div className="relative min-h-screen overflow-hidden bg-orange-50 px-4 py-8 sm:px-6 lg:px-8">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-16 top-24 h-40 w-40 rotate-12 rounded-[2rem] border-4 border-orange-200/70 bg-orange-100/50"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-10 top-72 h-28 w-28 -rotate-6 rounded-full border-4 border-amber-200/80 bg-amber-100/60"
+      />
+
+      <TileButton
+        onClick={onOpenSaved}
+        tone={favorited || favoritesCount > 0 ? "rose" : "white"}
+        className="fixed top-4 right-4 z-20 h-12 w-12 !rounded-2xl !px-0"
+        ariaLabel="View saved translations"
+      >
+        <span className="relative">
+          {favoritesCount > 0 ? (
+            <Heart weight="fill" className="h-6 w-6" />
+          ) : (
+            <HeartStraight weight="bold" className="h-6 w-6" />
+          )}
+          {favoritesCount > 0 && (
+            <span className="absolute -right-3 -top-3 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-stone-900 bg-orange-500 px-1 text-[10px] font-black text-white">
+              {favoritesCount}
+            </span>
+          )}
+        </span>
+      </TileButton>
+
+      <div className="relative mx-auto max-w-2xl">
+        <motion.header
+          initial={{ opacity: 0, y: -18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={spring}
+          className="mb-10 text-center"
+        >
+          <motion.p
+            initial={{ opacity: 0, rotate: -2, scale: 0.9 }}
+            animate={{ opacity: 1, rotate: -1.5, scale: 1 }}
+            transition={{ ...spring, delay: 0.08 }}
+            className="mb-4 inline-flex rotate-[-1.5deg] items-center gap-2 rounded-2xl border-2 border-b-4 border-stone-800 bg-white px-4 py-2 text-sm font-extrabold text-stone-800"
+          >
+            Street Kannada, unlocked
+          </motion.p>
+          <h1 className="text-4xl font-black tracking-tight text-stone-900 sm:text-5xl">
+            Kannada Gothu
+          </h1>
+          <p className="mx-auto mt-3 max-w-md text-base font-semibold text-stone-600 sm:text-lg">
+            Type English. Get Bangalore street speech you can actually say out
+            loud.
+          </p>
+        </motion.header>
+
+        <motion.form
+          onSubmit={onTranslate}
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...spring, delay: 0.12 }}
+          className="rounded-[1.75rem] border-2 border-b-8 border-stone-900 bg-white p-5 sm:p-7"
+        >
+          <label
+            htmlFor="english-input"
+            className="mb-3 block text-left text-sm font-extrabold text-stone-800"
+          >
+            English phrase
+          </label>
+          <textarea
+            id="english-input"
+            value={englishText}
+            onChange={(event) => setEnglishText(event.target.value)}
+            placeholder='Try: "stop the auto little ahead" or "one dosa (pan wala)"'
+            rows={4}
+            className="w-full resize-none rounded-2xl border-2 border-stone-800 bg-orange-50/60 px-4 py-3 text-base font-semibold text-stone-900 outline-none placeholder:font-medium placeholder:text-stone-400 focus:bg-white focus:ring-4 focus:ring-orange-200"
+          />
+
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-h-6 items-center gap-2 text-sm font-bold text-stone-500">
+              {loading && (
+                <>
+                  <SpinnerGap className="h-5 w-5 animate-spin text-orange-500" />
+                  <span>Cooking the street version…</span>
+                </>
+              )}
+            </div>
+
+            <TileButton
+              type="submit"
+              disabled={loading}
+              className="w-full sm:w-auto"
+            >
+              {loading ? (
+                <>
+                  <SpinnerGap className="h-5 w-5 animate-spin" />
+                  Translating…
+                </>
+              ) : (
+                <>
+                  <Translate weight="bold" className="h-5 w-5" />
+                  Translate
+                </>
+              )}
+            </TileButton>
+          </div>
+
+          {error && (
+            <motion.p
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={spring}
+              className="mt-4 rounded-2xl border-2 border-b-4 border-rose-700 bg-rose-50 px-4 py-3 text-left text-sm font-bold text-rose-800"
+            >
+              {error}
+            </motion.p>
+          )}
+        </motion.form>
+
+        <AnimatePresence mode="wait">
+          {result && (
+            <motion.section
+              key={result.translation}
+              variants={resultContainer}
+              initial="hidden"
+              animate="show"
+              exit="exit"
+              className="mt-8 space-y-4"
+            >
+              {breakdownError && (
+                <motion.p
+                  variants={resultItem}
+                  className="rounded-2xl border-2 border-b-4 border-amber-700 bg-amber-50 px-4 py-3 text-left text-sm font-bold text-amber-900"
+                >
+                  Word meanings are taking longer than usual. The translation is
+                  ready — try again in a moment.
+                </motion.p>
+              )}
+
+              <motion.div
+                variants={resultItem}
+                className="rounded-[1.75rem] border-2 border-b-8 border-stone-900 bg-white p-5 sm:p-7"
+              >
+                <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="text-left">
+                    <p className="text-sm font-extrabold text-orange-600">
+                      Bangalore Road Version
+                    </p>
+                    {result.source && sourceLabel(result.source) && (
+                      <p className="mt-1 text-xs font-bold text-stone-500">
+                        {sourceLabel(result.source)}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <TileButton
+                      tone={favorited ? "rose" : "white"}
+                      onClick={onToggleFavorite}
+                      className="!rounded-xl !px-3 !py-2"
+                      ariaLabel={
+                        favorited ? "Remove from saved" : "Save for learning"
+                      }
+                    >
+                      {favorited ? (
+                        <Heart weight="fill" className="h-5 w-5" />
+                      ) : (
+                        <HeartStraight weight="bold" className="h-5 w-5" />
+                      )}
+                    </TileButton>
+                    <TileButton
+                      tone="white"
+                      onClick={onCopy}
+                      className="!rounded-xl !px-3 !py-2 text-sm"
+                      ariaLabel="Copy translation"
+                    >
+                      {copied ? (
+                        <Check weight="bold" className="h-5 w-5 text-emerald-600" />
+                      ) : (
+                        <CopySimple weight="bold" className="h-5 w-5" />
+                      )}
+                      {copied ? "Copied" : "Copy"}
+                    </TileButton>
+                  </div>
+                </div>
+
+                <motion.p
+                  variants={resultItem}
+                  className="rounded-2xl border-2 border-stone-900 bg-emerald-50 px-5 py-6 text-left text-2xl font-black leading-relaxed text-stone-900 sm:text-3xl"
+                >
+                  {result.translation}
+                </motion.p>
+
+                <motion.div
+                  variants={resultItem}
+                  className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center"
+                >
+                  <TileButton
+                    tone="mint"
+                    onClick={() =>
+                      onSpeak(result.translation, "live-result-phrase")
+                    }
+                    className="w-full sm:w-auto"
+                    ariaLabel={
+                      isSpeakingPhrase
+                        ? "Stop pronunciation"
+                        : "Play audio pronunciation"
+                    }
+                  >
+                    <SpeakerHigh
+                      weight="fill"
+                      className={`h-5 w-5 ${isSpeakingPhrase ? "animate-pulse" : ""}`}
+                    />
+                    {isSpeakingPhrase ? "Playing…" : "Play Audio"}
+                  </TileButton>
+                  <p className="text-left text-sm font-bold text-stone-500">
+                    Hear it like you&apos;d say it on the road
+                  </p>
+                </motion.div>
+
+                {breakdownLoading && (
+                  <motion.p
+                    variants={resultItem}
+                    className="mt-5 flex items-center gap-2 text-sm font-bold text-stone-500"
+                  >
+                    <SpinnerGap className="h-4 w-4 animate-spin text-orange-500" />
+                    Loading word meanings…
+                  </motion.p>
+                )}
+
+                {!breakdownLoading && result.breakdown?.length > 0 && (
+                  <motion.div variants={resultItem} className="mt-8">
+                    <h3 className="mb-4 text-left text-sm font-extrabold text-stone-800">
+                      Word pills
+                    </h3>
+                    <motion.div
+                      variants={{
+                        hidden: {},
+                        show: {
+                          transition: { staggerChildren: 0.1 },
+                        },
+                      }}
+                      className="flex flex-wrap gap-3"
+                    >
+                      {result.breakdown.map((item, index) => {
+                        const wordSpeakId = `live-result-word-${index}`;
+                        const isSpeaking = speakingId === wordSpeakId;
+                        const tilt = pillOffsets[index % pillOffsets.length];
+
+                        return (
+                          <motion.button
+                            key={`${item.word}-${item.meaning}-${index}`}
+                            type="button"
+                            variants={resultItem}
+                            style={{ rotate: tilt }}
+                            whileHover={{ rotate: 0, scale: 1.04 }}
+                            whileTap={{ scale: 0.96, y: 2 }}
+                            transition={spring}
+                            onClick={() => onSpeak(item.word, wordSpeakId)}
+                            className="inline-flex max-w-full flex-col items-start gap-1 rounded-2xl border-2 border-b-4 border-stone-900 bg-amber-50 px-3.5 py-3 text-left active:translate-y-1 active:border-b-2"
+                            aria-label={`Play ${item.word}: ${item.meaning}`}
+                          >
+                            <span className="flex items-center gap-2">
+                              <SpeakerHigh
+                                weight="fill"
+                                className={`h-4 w-4 text-orange-600 ${isSpeaking ? "animate-pulse" : ""}`}
+                              />
+                              <span className="text-base font-black text-stone-900">
+                                {item.word}
+                              </span>
+                            </span>
+                            <span className="text-sm font-bold text-stone-600">
+                              {item.meaning}
+                            </span>
+                            {item.pronunciation && (
+                              <span className="text-xs font-extrabold tracking-wide text-orange-700">
+                                {item.pronunciation}
+                              </span>
+                            )}
+                          </motion.button>
+                        );
+                      })}
+                    </motion.div>
+                  </motion.div>
+                )}
+              </motion.div>
+            </motion.section>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}

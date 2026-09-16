@@ -1,6 +1,29 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Nunito", ui-rounded, system-ui, sans-serif;
+  --color-ink: #1c1917;
+  --color-tile: #f97316;
+  --color-tile-press: #ea580c;
+  --color-paper: #fff7ed;
+  --color-card: #ffffff;
+  --color-mint: #ecfdf5;
+  --color-pill: #fffbeb;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
