@@ -1,6 +1,69 @@
 const MIN_WORDS = 4;
 const DEFAULT_QUESTION_COUNT = 10;
 
+const COMMON_ENGLISH_LOANWORDS = new Set([
+  "stop",
+  "wait",
+  "check",
+  "print",
+  "call",
+  "adjust",
+  "change",
+  "cost",
+  "road",
+  "boss",
+  "sir",
+  "auto",
+  "taxi",
+  "cab",
+  "rickshaw",
+  "ok",
+  "okay",
+  "yes",
+  "no",
+  "hello",
+  "hi",
+  "bye",
+  "thanks",
+  "thank",
+  "minute",
+  "minutes",
+  "second",
+  "hour",
+  "right",
+  "left",
+  "meter",
+  "metre",
+  "number",
+  "phone",
+  "message",
+  "test",
+  "drive",
+  "paper",
+  "stamp",
+  "strings",
+  "racket",
+  "please",
+  "help",
+  "ready",
+  "busy",
+  "full",
+  "free",
+  "same",
+  "next",
+  "back",
+  "side",
+  "gate",
+  "signal",
+  "junction",
+  "circle",
+  "park",
+  "mall",
+  "hotel",
+  "shop",
+  "market",
+]);
+
 function shuffle(items) {
   const copy = [...items];
   for (let index = copy.length - 1; index > 0; index -= 1) {
@@ -54,6 +117,20 @@ function isTrivialEnglishStreetMapping(englishWord, streetWord) {
   return normalizeWord(englishWord) === normalizeWord(streetWord);
 }
 
+function isCommonEnglishLoanword(word) {
+  return COMMON_ENGLISH_LOANWORDS.has(normalizeWord(word));
+}
+
+/** True for English / Kanglish loanwords — never quiz their "meaning". */
+function isEnglishQuizWord(item, englishPool = []) {
+  if (item.isEnglish) return true;
+  if (isCommonEnglishLoanword(item.word)) return true;
+  if (isTrivialEnglishMeaning(item.word, item.meaning)) return true;
+  return englishPool.some(
+    (entry) => normalizeWord(entry.englishWord) === normalizeWord(item.word)
+  );
+}
+
 export function buildWordPool(favorites) {
   const seen = new Map();
 
@@ -63,12 +140,17 @@ export function buildWordPool(favorites) {
 
       const key = item.word.toLowerCase();
       if (!seen.has(key)) {
+        const isEnglish =
+          isEnglishWordInPhrase(item.word, favorite.englishText) ||
+          isCommonEnglishLoanword(item.word) ||
+          isTrivialEnglishMeaning(item.word, item.meaning);
+
         seen.set(key, {
           word: item.word,
           meaning: item.meaning.trim(),
           translation: favorite.translation,
           englishText: favorite.englishText,
-          isEnglish: isEnglishWordInPhrase(item.word, favorite.englishText),
+          isEnglish,
         });
       }
     }
@@ -105,13 +187,13 @@ export function buildEnglishWordPool(favorites) {
 
 export function canStartQuiz(favorites) {
   const pool = buildWordPool(favorites);
-  const kannadaWords = pool.filter((item) => !item.isEnglish).length;
+  const kannadaWords = pool.filter((item) => !isEnglishQuizWord(item)).length;
   return kannadaWords >= MIN_WORDS;
 }
 
 export function getQuizWordCount(favorites) {
   const pool = buildWordPool(favorites);
-  const kannadaWords = pool.filter((item) => !item.isEnglish).length;
+  const kannadaWords = pool.filter((item) => !isEnglishQuizWord(item)).length;
   return { total: kannadaWords, kannadaWords, englishWords: 0 };
 }
 
@@ -148,9 +230,7 @@ function buildWordToMeaningQuestion(pool, item) {
   return {
     id: `word-${item.word}`,
     type: "word-to-meaning",
-    prompt: item.isEnglish
-      ? "This English word is kept as-is in Bangalore speech. What does it mean?"
-      : "What does this Kannada word mean?",
+    prompt: "What does this Kannada word mean?",
     display: item.word,
     options: buildOptions(pool, item.meaning, "meaning"),
     correctAnswer: item.meaning.trim(),
@@ -161,9 +241,7 @@ function buildMeaningToWordQuestion(pool, item) {
   return {
     id: `meaning-${item.word}`,
     type: "meaning-to-word",
-    prompt: item.isEnglish
-      ? "Which word stays in English in the Bangalore version?"
-      : "Which Kannada word matches this meaning?",
+    prompt: "Which Kannada word matches this meaning?",
     display: item.meaning,
     options: buildOptions(pool, item.word, "word"),
     correctAnswer: item.word.trim(),
@@ -173,7 +251,10 @@ function buildMeaningToWordQuestion(pool, item) {
 function buildFillBlankQuestion(kannadaPool, favorites) {
   const phraseCandidates = favorites.filter((favorite) =>
     (favorite.breakdown || []).some((item) => {
-      const isKannada = !isEnglishWordInPhrase(item.word, favorite.englishText);
+      const isKannada =
+        !isEnglishWordInPhrase(item.word, favorite.englishText) &&
+        !isCommonEnglishLoanword(item.word) &&
+        !isTrivialEnglishMeaning(item.word, item.meaning || "");
       return (
         isKannada &&
         favorite.translation.toLowerCase().includes(item.word.toLowerCase())
@@ -186,7 +267,10 @@ function buildFillBlankQuestion(kannadaPool, favorites) {
   const favorite =
     phraseCandidates[Math.floor(Math.random() * phraseCandidates.length)];
   const validWords = (favorite.breakdown || []).filter((item) => {
-    const isKannada = !isEnglishWordInPhrase(item.word, favorite.englishText);
+    const isKannada =
+      !isEnglishWordInPhrase(item.word, favorite.englishText) &&
+      !isCommonEnglishLoanword(item.word) &&
+      !isTrivialEnglishMeaning(item.word, item.meaning || "");
     return (
       isKannada &&
       favorite.translation.toLowerCase().includes(item.word.toLowerCase())
@@ -248,7 +332,7 @@ function buildEnglishToStreetQuestion(englishPool, kannadaPool) {
 export function generateQuizQuestions(favorites, questionCount = DEFAULT_QUESTION_COUNT) {
   const pool = buildWordPool(favorites);
   const englishPool = buildEnglishWordPool(favorites);
-  const kannadaItems = pool.filter((item) => !item.isEnglish);
+  const kannadaItems = pool.filter((item) => !isEnglishQuizWord(item, englishPool));
 
   if (kannadaItems.length < MIN_WORDS) return [];
 
@@ -266,14 +350,40 @@ export function generateQuizQuestions(favorites, questionCount = DEFAULT_QUESTIO
     const question = builder();
     if (!question || seen.has(question.id)) continue;
 
-    // Never show English loanwords as multiple-choice options.
-    const hasEnglishOption = question.options.some((option) =>
-      englishPool.some(
-        (item) =>
-          normalizeWord(item.englishWord) === normalizeWord(option)
-      )
+    // Never quiz the meaning of an English / loanword prompt.
+    if (
+      (question.type === "word-to-meaning" || question.type === "meaning-to-word") &&
+      (isCommonEnglishLoanword(question.display) ||
+        englishPool.some(
+          (item) =>
+            normalizeWord(item.englishWord) === normalizeWord(question.display)
+        ) ||
+        isTrivialEnglishMeaning(
+          question.type === "word-to-meaning"
+            ? question.display
+            : question.correctAnswer,
+          question.type === "word-to-meaning"
+            ? question.correctAnswer
+            : question.display
+        ))
+    ) {
+      continue;
+    }
+
+    // Never show English loanwords as multiple-choice word options.
+    const hasEnglishOption = question.options.some(
+      (option) =>
+        isCommonEnglishLoanword(option) ||
+        englishPool.some(
+          (item) => normalizeWord(item.englishWord) === normalizeWord(option)
+        )
     );
-    if (hasEnglishOption && question.type !== "word-to-meaning") {
+    if (
+      hasEnglishOption &&
+      (question.type === "meaning-to-word" ||
+        question.type === "fill-blank" ||
+        question.type === "english-to-street")
+    ) {
       continue;
     }
 

@@ -14,23 +14,93 @@ const clientDist = path.join(__dirname, "../client/dist");
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 const GEMINI_MODELS = [
+  "gemini-3.6-flash",
   "gemini-2.5-flash",
-  "gemini-2.0-flash",
-  "gemini-flash-latest",
+  "gemini-3.5-flash-lite",
 ];
 
-const GEMINI_SYSTEM_INSTRUCTION = `You are the Bangalore street-speech editor for "Kannada Gothu". Sarvam AI gives a first draft in Romanized Kannada.
+const GEMINI_SYSTEM_INSTRUCTION = `You are a native Bangalorean translator for "Kannada Gothu", specialized in Bangalore Auto/Street & Casual Kanglish. Sarvam AI gives a first draft in Romanized Kannada — rewrite it into what locals actually say out loud. You are NOT a dictionary. You are a street-speech editor.
 
-STRICT RULES:
-1. REMOVE textbook politeness and formal words: Dayavittu, Dayavitti, Nimma, kripaya, kripayisi, parishilisalu, nillisuviri, mudrisabeku, sahaya — these are NOT street speech.
-2. KEEP natural Bangalore casual phrasing: hogona, check maadona, stop maadi, idiya, maadtini, tagondu, helidru, beku.
-3. KEEP English nouns/verbs in English: print, cost, stop, check, racket, strings, stamp paper, test drive, wait, change.
+HIGHEST PRIORITY — KANGLISH OVER TEXTBOOK / LITERAL:
+1. Prioritize Bangalore street Kanglish over textbook Kannada every time.
+2. NEVER do word-for-word / literal translations when they sound robotic. Paraphrase into natural spoken intent.
+3. Frequently use English action words + Kannada verb endings — this is how Bangalore speaks:
+   - wish maadtini
+   - wait maadi / wait maadtiddeeni
+   - try maadi / try maadtini
+   - stop maadi, check maadi, call maadi, adjust maadi, help maadi
+4. DROP unnecessary English filler when it does not help the spoken sentence. Keep structure loose and highly conversational.
+   - BAD (literal filler): "Day-goskara", "dinakke", "ee dinada", forced calques of "for the day"
+   - GOOD: drop "for the day" or fold it into a natural wish — "Nimage good luck anta wish maadtini"
+5. If Sarvam's draft is literal, stiff, or half-textbook, REWRITE freely. Do not preserve awkward Sarvam wording just because it is "already Kannada".
+
+ANTI-LITERAL EXAMPLES (follow the GOOD pattern):
+English: "hello sir, you are looking very handsome today. i wish you goodluck for the day."
+BAD: "...Day-goskara nimage goodluck" / any day-goskara / dinada-goskara style calque
+GOOD: "Hello Saar, ivattu tumba handsome kaanstadidira. Nimage good luck anta wish maadtini."
+
+English: "I will call you later"
+BAD: "Nanu nimmannu nantara kareyaaguvenu"
+GOOD: "Naanu later call maadtini"
+
+English: "Can you wait a minute?"
+BAD: "Neenu ondu nimisha kaayabahuda?"
+GOOD: "One minute wait maadi?"
+
+PERSONA & TONE:
+- Strictly reject textbook/formal Kannada. Prefer autos, shops, friends speech.
+- Short, spoken, friendly. Sound like a Bangalorean, not a textbook.
+
+KINSHIP & STREET VOCAB (always map these — never skip them):
+- brother / bro / dude → Anna (or Macha / Maga if casual buddy/friend context)
+- sister → Akka
+- sir / boss → Boss / Sir / Saar
+- auto driver / anyone politely on the road → Anna
+- NEVER use sahodara, sahodari, or other bookish kinship terms
+- how much → Eshtu (NOT long textbook forms like eshtaguttade when a short "Eshtu?" works)
+- go / come → Hogi / Banni (or Hogo / Baa for friends)
+- stop here → Illi nillisi / Illi stop maadi
+
+OTHER STREET RULES:
+1. REMOVE textbook politeness and formal words: Dayavittu, Dayavitti, Nimma, kripaya, kripayisi, parishilisalu, nillisuviri, mudrisabeku, sahaya, sahodara, sahodari — these are NOT street speech.
+2. KEEP natural Bangalore casual phrasing: hogona, check maadona, stop maadi, idiya, maadtini, maadtiddeeni, tagondu, helidru, beku, anta, kaanstadidira.
+3. KEEP English nouns/verbs in English when locals do: print, cost, stop, check, wait, change, adjust, call, wish, try, good luck, handsome, hello.
 4. Prefer short spoken sentences over textbook grammar.
-5. If Sarvam is already natural Bangalore street speech, keep streetTranslation EXACTLY as Sarvam wrote it.
+5. Only keep Sarvam's streetTranslation EXACTLY when it is already natural Kanglish (Anna/Akka correct, English+maadi verbs, no literal filler). Otherwise rewrite.
 6. streetTranslation must use only words from the final phrase in the words array.
 7. FIX WORD ORDER for commands. English "stop the auto a little ahead" => "Swalpa munde auto stop maadi". NEVER add hogi/hogu unless English explicitly says go.
 8. For auto/rickshaw stop requests: use swalpa munde + auto + stop maadi. Do not insert go verbs.
 9. Remove hogi when English is a stop/wait request without go.
+
+BREAKDOWN (words array) — every word in streetTranslation must appear:
+- meaning: short English gloss matching the street sense
+- pronunciation: hyphenated syllables
+Examples: Anna → meaning "Brother / Bro", pronunciation "An-na"; Akka → meaning "Sister", pronunciation "Ak-ka"; Macha → "Buddy / Dude", "Ma-cha"; Eshtu → "How much", "Esh-tu"; maadtini → "I will do / I'm doing", "Maad-ti-ni".
+
+FEW-SHOT EXAMPLES:
+English: "Brother, how much to MG Road?"
+streetTranslation: "Anna, MG Road ge eshtu?"
+words include: {"word":"Anna","meaning":"Brother / Bro","pronunciation":"An-na"}, {"word":"eshtu","meaning":"How much","pronunciation":"Esh-tu"}
+
+English: "Sister, wait a minute"
+streetTranslation: "Akka, one minute wait maadi"
+words include: {"word":"Akka","meaning":"Sister","pronunciation":"Ak-ka"}
+
+English: "Bro stop here"
+streetTranslation: "Anna, illi stop maadi"
+words include: {"word":"Anna","meaning":"Brother / Bro","pronunciation":"An-na"}, {"word":"illi","meaning":"Here","pronunciation":"Il-li"}
+
+English: "Dude let's go"
+streetTranslation: "Macha, hogona"
+words include: {"word":"Macha","meaning":"Buddy / Dude","pronunciation":"Ma-cha"}
+
+English: "Sir, please come"
+streetTranslation: "Saar, banni"
+words include: {"word":"Saar","meaning":"Sir","pronunciation":"Saar"}, {"word":"banni","meaning":"Come","pronunciation":"Ban-ni"}
+
+English: "hello sir, you are looking very handsome today. i wish you goodluck for the day."
+streetTranslation: "Hello Saar, ivattu tumba handsome kaanstadidira. Nimage good luck anta wish maadtini."
+(Never invent Day-goskara / day-goskara style literal filler.)
 
 Return streetTranslation and words with meaning and hyphenated pronunciation for every word in the final phrase.`;
 
@@ -46,8 +116,15 @@ const TEXTBOOK_WORDS_TO_STRIP = new Set([
 ]);
 
 const STREET_REPLACEMENTS = [
-  [/\bnillis(?:uviri|uviri|uve|alu)\b/gi, "stop maadi"],
+  [/\bsahodara(?:ru)?\b/gi, "Anna"],
+  [/\bsahodari(?:yaru)?\b/gi, "Akka"],
+  [/\bbhratr[uü]?\b/gi, "Anna"],
+  [/\bbhaginy?\b/gi, "Akka"],
+  [/\bday[-\s]?goskara\b/gi, "good luck"],
+  [/\bdina(?:da)?[-\s]?goskara\b/gi, "good luck"],
+  [/\bnillis(?:uviri|uve|alu)\b/gi, "stop maadi"],
   [/\bnillisi\b/gi, "stop maadi"],
+  [/\billi\s+nillis\w*\b/gi, "illi stop maadi"],
   [/\bparishilis\w*\b/gi, "check maadi"],
   [/\bmudris\w*\b/gi, "print maadi"],
   [/\bsahaya\s+maad\w*\b/gi, "help maadi"],
@@ -55,8 +132,32 @@ const STREET_REPLACEMENTS = [
   [/\bhogabahudu\b/gi, "hogona"],
   [/\bmaadabahudu\b/gi, "maadona"],
   [/\bmaadutteera\b/gi, "maadtira"],
+  [/\beshtaguttade\b/gi, "eshtu"],
+  [/\beshtu\s+aaguttade\b/gi, "eshtu"],
   [/\bestu\b/gi, "eshtu"],
 ];
+
+const STREET_WORD_GLOSS = {
+  anna: { meaning: "Brother / Bro", pronunciation: "An-na" },
+  akka: { meaning: "Sister", pronunciation: "Ak-ka" },
+  macha: { meaning: "Buddy / Dude", pronunciation: "Ma-cha" },
+  maga: { meaning: "Buddy / Dude", pronunciation: "Ma-ga" },
+  saar: { meaning: "Sir", pronunciation: "Saar" },
+  sir: { meaning: "Sir", pronunciation: "Sir" },
+  boss: { meaning: "Boss", pronunciation: "Boss" },
+  eshtu: { meaning: "How much", pronunciation: "Esh-tu" },
+  hogi: { meaning: "Go", pronunciation: "Ho-gi" },
+  hogo: { meaning: "Go (casual)", pronunciation: "Ho-go" },
+  hogona: { meaning: "Let's go", pronunciation: "Ho-go-na" },
+  banni: { meaning: "Come", pronunciation: "Ban-ni" },
+  baa: { meaning: "Come (casual)", pronunciation: "Baa" },
+  illi: { meaning: "Here", pronunciation: "Il-li" },
+  swalpa: { meaning: "A little", pronunciation: "Swal-pa" },
+  munde: { meaning: "Ahead", pronunciation: "Mun-de" },
+  maadi: { meaning: "Do / Please do", pronunciation: "Maa-di" },
+  maadona: { meaning: "Let's do", pronunciation: "Maa-do-na" },
+  beku: { meaning: "Need / Want", pronunciation: "Be-ku" },
+};
 
 function applyStreetReplacements(translation) {
   let result = translation;
@@ -89,6 +190,50 @@ function englishMentionsAhead(englishText) {
   return /\b(ahead|little|further|front|before|up ahead)\b/i.test(englishText);
 }
 
+function applyKinshipFixes(translation, englishText) {
+  if (!englishText?.trim()) return translation;
+
+  const english = englishText.trim();
+  const englishLower = english.toLowerCase();
+  let result = translation.trim();
+
+  const opensWithSister = /^(sister)\b[,!]?\s*/i.test(english);
+  const opensWithDude = /^(dude)\b[,!]?\s*/i.test(english);
+  const opensWithBrother = /^(brother|bro)\b[,!]?\s*/i.test(english);
+
+  if (opensWithSister && !/\bakka\b/i.test(result)) {
+    result = `Akka, ${result.replace(/^akka[,!]?\s*/i, "")}`;
+  } else if (opensWithDude && !/\b(anna|macha|maga)\b/i.test(result)) {
+    result = `Macha, ${result.replace(/^(macha|maga|anna)[,!]?\s*/i, "")}`;
+  } else if (opensWithBrother && !/\b(anna|macha|maga)\b/i.test(result)) {
+    result = `Anna, ${result.replace(/^(anna|macha|maga)[,!]?\s*/i, "")}`;
+  }
+
+  // Mid-sentence kinship that Sarvam often formalizes or drops
+  if (/\bsister\b/.test(englishLower) && !/\bakka\b/i.test(result)) {
+    result = result
+      .replace(/\bsahodari(?:yaru)?\b/gi, "Akka")
+      .replace(/\bsister\b/gi, "Akka");
+  }
+  if (
+    /\b(brother|bro)\b/.test(englishLower) &&
+    !/\b(anna|macha|maga)\b/i.test(result)
+  ) {
+    result = result
+      .replace(/\bsahodara(?:ru)?\b/gi, "Anna")
+      .replace(/\b(brother|bro)\b/gi, "Anna");
+  }
+
+  // Drop redundant English kinship left beside street vocatives (e.g. "Anna, Bro, …")
+  result = result
+    .replace(/\b(Anna|Macha|Maga)\s*,\s*(Bro|Brother|Dude)\b[,!]?\s*/gi, "$1, ")
+    .replace(/\b(Akka)\s*,\s*(Sister)\b[,!]?\s*/gi, "$1, ")
+    .replace(/\b(Anna|Macha|Maga)\s+(Bro|Brother|Dude)\b[,!]?\s*/gi, "$1, ")
+    .replace(/\b(Akka)\s+(Sister)\b[,!]?\s*/gi, "$1, ");
+
+  return result.replace(/\s+/g, " ").trim();
+}
+
 function applyStructuralFixes(translation, englishText) {
   if (!englishText?.trim()) return translation;
 
@@ -109,6 +254,8 @@ function applyStructuralFixes(translation, englishText) {
   ) {
     result = result.replace(/\bhogi\b/gi, " ").replace(/\s+/g, " ").trim();
   }
+
+  result = applyKinshipFixes(result, englishText);
 
   return result;
 }
@@ -147,9 +294,79 @@ function resolveSource(source, sarvamTranslation, polished, rawGeminiTranslation
 
 function syncBreakdownToTranslation(breakdown, translation) {
   const translationLower = translation.toLowerCase();
-  return (breakdown || []).filter((item) =>
-    translationLower.includes(item.word.toLowerCase())
+  const synced = (breakdown || [])
+    .filter((item) => translationLower.includes(item.word.toLowerCase()))
+    .map((item) => {
+      const gloss = STREET_WORD_GLOSS[item.word.toLowerCase()];
+      if (!gloss) return item;
+      return {
+        word: item.word,
+        meaning: gloss.meaning,
+        pronunciation: gloss.pronunciation,
+      };
+    });
+
+  const present = new Set(synced.map((item) => item.word.toLowerCase()));
+  for (const word of tokenizeWords(translation)) {
+    const key = word.toLowerCase();
+    if (present.has(key)) continue;
+    const gloss = STREET_WORD_GLOSS[key];
+    if (!gloss) continue;
+    synced.push({
+      word,
+      meaning: gloss.meaning,
+      pronunciation: gloss.pronunciation,
+    });
+    present.add(key);
+  }
+
+  return synced;
+}
+
+async function breakdownEntryForWord(word, englishWords) {
+  const gloss = STREET_WORD_GLOSS[word.toLowerCase()];
+  if (gloss) {
+    return {
+      word,
+      meaning: gloss.meaning,
+      pronunciation: gloss.pronunciation,
+    };
+  }
+
+  if (englishWords.has(word.toLowerCase())) {
+    return { word, meaning: word, pronunciation: word };
+  }
+
+  try {
+    const meaning = await translateWordToEnglish(word);
+    return { word, meaning, pronunciation: word };
+  } catch {
+    return { word, meaning: word, pronunciation: word };
+  }
+}
+
+async function ensureFullBreakdown(breakdown, translation, englishText) {
+  const synced = syncBreakdownToTranslation(breakdown, translation);
+  const byKey = new Map(
+    synced.map((item) => [item.word.toLowerCase(), item])
   );
+  const englishWords = new Set(
+    (englishText.toLowerCase().match(/[\w']+/g) || []).map((word) => word)
+  );
+
+  const ordered = [];
+  for (const word of tokenizeWords(translation)) {
+    const key = word.toLowerCase();
+    if (byKey.has(key)) {
+      ordered.push(byKey.get(key));
+      continue;
+    }
+    const entry = await breakdownEntryForWord(word, englishWords);
+    byKey.set(key, entry);
+    ordered.push(entry);
+  }
+
+  return ordered;
 }
 
 const GEMINI_RESPONSE_SCHEMA = {
@@ -237,25 +454,7 @@ async function translateWordToEnglish(word) {
 }
 
 async function buildFallbackBreakdown(translation, englishText) {
-  const words = tokenizeWords(translation);
-  const englishWords = new Set(
-    (englishText.toLowerCase().match(/[\w']+/g) || []).map((word) => word)
-  );
-
-  return Promise.all(
-    words.map(async (word) => {
-      if (englishWords.has(word.toLowerCase())) {
-        return { word, meaning: word, pronunciation: word };
-      }
-
-      try {
-        const meaning = await translateWordToEnglish(word);
-        return { word, meaning, pronunciation: word };
-      } catch {
-        return { word, meaning: word, pronunciation: word };
-      }
-    })
-  );
+  return ensureFullBreakdown([], translation, englishText);
 }
 
 async function buildRefinement(englishText, sarvamTranslation) {
@@ -281,19 +480,17 @@ async function buildRefinement(englishText, sarvamTranslation) {
   }
 
   const polished = polishStreetTranslation(translation, englishText);
-  breakdown = syncBreakdownToTranslation(breakdown, polished);
-
-  if (breakdown.length === 0) {
-    breakdown = await buildFallbackBreakdown(polished, englishText);
-  }
-
+  breakdown = await ensureFullBreakdown(breakdown, polished, englishText);
   source = resolveSource(source, originalInput, polished, geminiTranslation);
 
   return { translation: polished, breakdown, source };
 }
 
 async function refineWithGemini(englishText, sarvamTranslation) {
-  const contents = `English: "${englishText}"\nSarvam: "${sarvamTranslation}"`;
+  const contents = `Rewrite into natural Bangalore Kanglish (NOT literal word-for-word Kannada). Prefer English action words + Kannada verbs (wish maadtini, wait maadi, try maadi, call maadtini). Drop filler like "for the day" instead of inventing Day-goskara. Kinship: Anna/Akka/Macha — never sahodara/sahodari. Never keep both Anna and Bro together.
+
+English: "${englishText}"
+Sarvam draft (fix if stiff/literal): "${sarvamTranslation}"`;
   const config = {
     systemInstruction: GEMINI_SYSTEM_INSTRUCTION,
     responseMimeType: "application/json",
@@ -305,33 +502,22 @@ async function refineWithGemini(englishText, sarvamTranslation) {
       return JSON.parse(response.text);
     });
 
-  try {
-    return await Promise.any(GEMINI_MODELS.map((model) => request(model)));
-  } catch (parallelError) {
-    let lastError = parallelError;
-
-    for (const model of GEMINI_MODELS) {
-      try {
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        return await request(model);
-      } catch (error) {
-        lastError = error;
-        console.warn(`Gemini model ${model} failed:`, error?.message || error);
+  // Sequential only — parallel Promise.any burns free-tier quota on every model at once.
+  let lastError = null;
+  for (const model of GEMINI_MODELS) {
+    try {
+      return await request(model);
+    } catch (error) {
+      lastError = error;
+      const message = error?.message || String(error);
+      console.warn(`Gemini model ${model} failed:`, message);
+      if (/429|RESOURCE_EXHAUSTED|quota/i.test(message)) {
+        await new Promise((resolve) => setTimeout(resolve, 2500));
       }
     }
-
-    for (const model of GEMINI_MODELS) {
-      try {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-        return await request(model);
-      } catch (error) {
-        lastError = error;
-        console.warn(`Gemini retry ${model} failed:`, error?.message || error);
-      }
-    }
-
-    throw lastError;
   }
+
+  throw lastError;
 }
 
 function pickTranslation(breakdownData, sarvamTranslation) {

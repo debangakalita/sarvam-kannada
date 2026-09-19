@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   CaretDown,
+  ClockCounterClockwise,
   Heart,
   Lightning,
   SpeakerHigh,
@@ -221,6 +222,7 @@ function SavedCard({
 export default function StudyListScreen({
   favorites,
   onBack,
+  onOpenHistory,
   onStartQuiz,
   onRemove,
   onSpeak,
@@ -262,6 +264,17 @@ export default function StudyListScreen({
       >
         <ArrowLeft weight="bold" className="h-6 w-6" />
       </TileButton>
+
+      {onOpenHistory && (
+        <TileButton
+          tone="white"
+          onClick={onOpenHistory}
+          className="fixed top-4 right-4 z-20 !h-12 !w-12 !rounded-2xl !px-0"
+          ariaLabel="View translation history"
+        >
+          <ClockCounterClockwise weight="bold" className="h-6 w-6" />
+        </TileButton>
+      )}
 
       <div className="relative mx-auto max-w-2xl">
         <motion.header

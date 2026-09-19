@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
+import HistoryScreen from "./HistoryScreen";
 import QuizScreen from "./QuizScreen";
 import StudyListScreen from "./StudyListScreen";
 import TranslationScreen from "./TranslationScreen";
 import { useFavorites } from "./useFavorites";
+import { useHistory } from "./useHistory";
 import { usePronounce } from "./usePronounce";
 
 export default function App() {
@@ -15,8 +17,10 @@ export default function App() {
   const [result, setResult] = useState(null);
   const [copied, setCopied] = useState(false);
   const translateRequestId = useRef(0);
+  const lastHistoryIdRef = useRef(null);
   const { favorites, isFavorited, toggleFavorite, removeFavorite } =
     useFavorites();
+  const { history, addHistory, updateHistory, removeHistory } = useHistory();
   const { speak, speakingId } = usePronounce();
 
   async function handleSpeak(text, speakId) {
@@ -60,12 +64,17 @@ export default function App() {
             refineData.translation?.trim() !== rawTranslation.trim();
 
           if (hasBreakdown || translationChanged || refineData.source) {
-            setResult({
+            const nextResult = {
               translation: refineData.translation || rawTranslation,
               breakdown: refineData.breakdown || [],
               source: refineData.source,
-            });
+            };
+            setResult(nextResult);
             setBreakdownError(false);
+            updateHistory(lastHistoryIdRef.current, {
+              translation: nextResult.translation,
+              breakdown: nextResult.breakdown,
+            });
             return;
           }
         }
@@ -112,11 +121,18 @@ export default function App() {
 
       if (requestId !== translateRequestId.current) return;
 
-      setResult({
+      const initialResult = {
         translation: data.translation,
         breakdown: [],
         source: data.source || "sarvam",
+      };
+      setResult(initialResult);
+      const historyEntry = addHistory({
+        englishText: trimmedEnglish,
+        translation: initialResult.translation,
+        breakdown: [],
       });
+      lastHistoryIdRef.current = historyEntry.id;
       setLoading(false);
       setBreakdownLoading(true);
 
@@ -176,26 +192,48 @@ export default function App() {
           copied={copied}
           favorited={favorited}
           favoritesCount={favorites.length}
+          historyCount={history.length}
           speakingId={speakingId}
           onTranslate={handleTranslate}
           onSpeak={handleSpeak}
           onCopy={handleCopy}
           onToggleFavorite={handleToggleFavorite}
           onOpenSaved={() => setPage("saved")}
+          onOpenHistory={() => setPage("history")}
         />
       ) : page === "saved" ? (
         <StudyListScreen
           favorites={favorites}
           onBack={() => setPage("home")}
+          onOpenHistory={() => setPage("history")}
           onStartQuiz={() => setPage("quiz")}
           onRemove={removeFavorite}
           onSpeak={handleSpeak}
           speakingId={speakingId}
         />
+      ) : page === "history" ? (
+        <HistoryScreen
+          history={history}
+          onBack={() => setPage("home")}
+          onOpenSaved={() => setPage("saved")}
+          onStartQuiz={() => setPage("history-quiz")}
+          onRemove={removeHistory}
+          onSpeak={handleSpeak}
+          speakingId={speakingId}
+        />
+      ) : page === "history-quiz" ? (
+        <QuizScreen
+          favorites={history}
+          onBack={() => setPage("history")}
+          backLabel="Back to history"
+          resultsSubtitle="from your translation history"
+        />
       ) : (
         <QuizScreen
           favorites={favorites}
           onBack={() => setPage("saved")}
+          backLabel="Back to saved"
+          resultsSubtitle="from your saved Kannada words"
         />
       )}
     </>

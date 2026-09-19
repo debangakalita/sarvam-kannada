@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
+  ClockCounterClockwise,
   CopySimple,
   Heart,
   HeartStraight,
@@ -86,12 +87,14 @@ export default function TranslationScreen({
   copied,
   favorited,
   favoritesCount,
+  historyCount,
   speakingId,
   onTranslate,
   onSpeak,
   onCopy,
   onToggleFavorite,
   onOpenSaved,
+  onOpenHistory,
 }) {
   const isSpeakingPhrase = speakingId === "live-result-phrase";
 
@@ -105,6 +108,22 @@ export default function TranslationScreen({
         aria-hidden="true"
         className="pointer-events-none absolute -right-10 top-72 h-28 w-28 -rotate-6 rounded-full border-4 border-amber-200/80 bg-amber-100/60"
       />
+
+      <TileButton
+        onClick={onOpenHistory}
+        tone={historyCount > 0 ? "mint" : "white"}
+        className="fixed top-4 left-4 z-20 h-12 w-12 !rounded-2xl !px-0"
+        ariaLabel="View translation history"
+      >
+        <span className="relative">
+          <ClockCounterClockwise weight="bold" className="h-6 w-6" />
+          {historyCount > 0 && (
+            <span className="absolute -right-3 -top-3 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-stone-900 bg-orange-500 px-1 text-[10px] font-black text-white">
+              {historyCount > 99 ? "99+" : historyCount}
+            </span>
+          )}
+        </span>
+      </TileButton>
 
       <TileButton
         onClick={onOpenSaved}

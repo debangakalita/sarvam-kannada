@@ -101,7 +101,14 @@ function OptionTile({ option, letter, state, onClick, index }) {
   );
 }
 
-function QuizResults({ score, total, onRetry, onBack }) {
+function QuizResults({
+  score,
+  total,
+  onRetry,
+  onBack,
+  backLabel,
+  resultsSubtitle,
+}) {
   const percent = total > 0 ? Math.round((score / total) * 100) : 0;
   const headline =
     percent >= 80 ? "Street legend!" : percent >= 50 ? "Solid round!" : "Keep grinding!";
@@ -121,7 +128,7 @@ function QuizResults({ score, total, onRetry, onBack }) {
         {score}/{total}
       </p>
       <p className="mt-2 text-sm font-bold text-stone-500">
-        {percent}% correct from your saved Kannada words
+        {percent}% correct {resultsSubtitle}
       </p>
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
@@ -131,14 +138,19 @@ function QuizResults({ score, total, onRetry, onBack }) {
         </TileButton>
         <TileButton tone="white" onClick={onBack} className="w-full sm:w-auto">
           <ArrowLeft weight="bold" className="h-5 w-5" />
-          Back to saved
+          {backLabel}
         </TileButton>
       </div>
     </motion.div>
   );
 }
 
-export default function QuizScreen({ favorites, onBack }) {
+export default function QuizScreen({
+  favorites,
+  onBack,
+  backLabel = "Back to saved",
+  resultsSubtitle = "from your saved Kannada words",
+}) {
   const [questions, setQuestions] = useState(() =>
     generateQuizQuestions(favorites)
   );
@@ -198,7 +210,7 @@ export default function QuizScreen({ favorites, onBack }) {
           </p>
           <TileButton tone="white" onClick={onBack} className="mt-8">
             <ArrowLeft weight="bold" className="h-5 w-5" />
-            Back to saved
+            {backLabel}
           </TileButton>
         </div>
       </div>
@@ -265,6 +277,8 @@ export default function QuizScreen({ favorites, onBack }) {
             total={questions.length}
             onRetry={startRetry}
             onBack={onBack}
+            backLabel={backLabel}
+            resultsSubtitle={resultsSubtitle}
           />
         ) : (
           <AnimatePresence mode="wait">
