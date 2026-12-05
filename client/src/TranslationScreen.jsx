@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
@@ -31,6 +32,37 @@ const resultItem = {
 };
 
 const pillOffsets = [-1.5, 1.2, -0.8, 1.8, -1.1, 0.6];
+
+function NamaskaraPill() {
+  const [showMeaning, setShowMeaning] = useState(false);
+
+  return (
+    <motion.button
+      type="button"
+      initial={{ opacity: 0, rotate: -2, scale: 0.9 }}
+      animate={{ opacity: 1, rotate: -2, scale: 1 }}
+      whileHover={{ rotate: 0, scale: 1.04 }}
+      transition={{ ...spring, delay: 0.08 }}
+      onMouseEnter={() => setShowMeaning(true)}
+      onMouseLeave={() => setShowMeaning(false)}
+      onFocus={() => setShowMeaning(true)}
+      onBlur={() => setShowMeaning(false)}
+      onClick={() => setShowMeaning((value) => !value)}
+      aria-label="Namaskara, which means hello"
+      className="mb-5 inline-flex min-h-11 items-center rounded-full bg-[#c2560c] px-5 py-2 text-white shadow-[0_4px_0_#7c3306]"
+    >
+      <span aria-hidden="true">
+        {showMeaning ? (
+          <span className="text-base font-extrabold">
+            Namaskara 🙏 means hello
+          </span>
+        ) : (
+          <span className="font-kannada text-[17px] font-bold">ನಮಸ್ಕಾರ</span>
+        )}
+      </span>
+    </motion.button>
+  );
+}
 
 function TileButton({
   children,
@@ -152,20 +184,15 @@ export default function TranslationScreen({
           transition={spring}
           className="mb-10 text-center"
         >
-          <motion.p
-            initial={{ opacity: 0, rotate: -2, scale: 0.9 }}
-            animate={{ opacity: 1, rotate: -1.5, scale: 1 }}
-            transition={{ ...spring, delay: 0.08 }}
-            className="mb-4 inline-flex rotate-[-1.5deg] items-center gap-2 rounded-2xl border-2 border-b-4 border-stone-800 bg-white px-4 py-2 text-sm font-extrabold text-stone-800"
-          >
-            Street Kannada, unlocked
-          </motion.p>
-          <h1 className="text-4xl font-black tracking-tight text-stone-900 sm:text-5xl">
+          <NamaskaraPill />
+          <h1 className="font-display text-5xl font-semibold tracking-tight text-[#3b2a20] sm:text-7xl">
             Kannada Gothu
           </h1>
-          <p className="mx-auto mt-3 max-w-md text-base font-semibold text-stone-600 sm:text-lg">
-            Type English. Get Bangalore street speech you can actually say out
-            loud.
+          <p className="mt-3 font-display text-xl font-medium text-[#7a6253] sm:text-[26px]">
+            Type English.{" "}
+            <span className="font-semibold text-[#c2560c]">
+              Speak Bangalore.
+            </span>
           </p>
         </motion.header>
 
@@ -180,7 +207,7 @@ export default function TranslationScreen({
             htmlFor="english-input"
             className="mb-3 block text-left text-sm font-extrabold text-stone-800"
           >
-            English phrase
+            What do you want to say?
           </label>
           <textarea
             id="english-input"
