@@ -33,8 +33,6 @@ const resultItem = {
 
 const pillOffsets = [-1.5, 1.2, -0.8, 1.8, -1.1, 0.6];
 
-const examplePhrases = ["Stop the auto here", "One dosa, please", "How much?"];
-
 function NamaskaraPill() {
   const [showMeaning, setShowMeaning] = useState(false);
 
@@ -134,6 +132,15 @@ export default function TranslationScreen({
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-orange-50 px-4 py-8 sm:px-6 lg:px-8">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-16 top-24 h-40 w-40 rotate-12 rounded-[2rem] border-4 border-orange-200/70 bg-orange-100/50"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-10 top-72 h-28 w-28 -rotate-6 rounded-full border-4 border-amber-200/80 bg-amber-100/60"
+      />
+
       <TileButton
         onClick={onOpenHistory}
         tone={historyCount > 0 ? "mint" : "white"}
@@ -207,34 +214,20 @@ export default function TranslationScreen({
             value={englishText}
             onChange={(event) => setEnglishText(event.target.value)}
             maxLength={300}
-            placeholder="Type an English phrase…"
-            rows={3}
+            placeholder='Try: "stop the auto little ahead" or "one dosa (pan wala)"'
+            rows={4}
             className="w-full resize-none rounded-2xl border-2 border-stone-800 bg-orange-50/60 px-4 py-3 text-base font-semibold text-stone-900 outline-none placeholder:font-medium placeholder:text-stone-400 focus:bg-white focus:ring-4 focus:ring-orange-200"
           />
 
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            {loading ? (
-              <div className="flex min-h-10 items-center gap-2 text-sm font-bold text-stone-500">
-                <SpinnerGap className="h-5 w-5 animate-spin text-orange-500" />
-                <span>Cooking the street version…</span>
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[13px] font-extrabold text-[#7a6253]">
-                  Try:
-                </span>
-                {examplePhrases.map((phrase) => (
-                  <button
-                    key={phrase}
-                    type="button"
-                    onClick={() => setEnglishText(phrase)}
-                    className="min-h-10 rounded-full bg-orange-50 px-3.5 py-2 text-sm font-extrabold text-[#5c4535] transition-colors hover:bg-orange-100"
-                  >
-                    {phrase}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="flex min-h-6 items-center gap-2 text-sm font-bold text-stone-500">
+              {loading && (
+                <>
+                  <SpinnerGap className="h-5 w-5 animate-spin text-orange-500" />
+                  <span>Cooking the street version…</span>
+                </>
+              )}
+            </div>
 
             <TileButton
               type="submit"
