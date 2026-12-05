@@ -2,6 +2,8 @@
 
 @theme {
   --font-sans: "Nunito", ui-rounded, system-ui, sans-serif;
+  --font-display: "Fredoka", "Nunito", ui-rounded, system-ui, sans-serif;
+  --font-kannada: "Noto Sans Kannada", system-ui, sans-serif;
   --color-ink: #1c1917;
   --color-tile: #f97316;
   --color-tile-press: #ea580c;

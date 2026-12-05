@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
@@ -31,6 +32,39 @@ const resultItem = {
 };
 
 const pillOffsets = [-1.5, 1.2, -0.8, 1.8, -1.1, 0.6];
+
+const examplePhrases = ["Stop the auto here", "One dosa, please", "How much?"];
+
+function NamaskaraPill() {
+  const [showMeaning, setShowMeaning] = useState(false);
+
+  return (
+    <motion.button
+      type="button"
+      initial={{ opacity: 0, rotate: -2, scale: 0.9 }}
+      animate={{ opacity: 1, rotate: -2, scale: 1 }}
+      whileHover={{ rotate: 0, scale: 1.04 }}
+      transition={{ ...spring, delay: 0.08 }}
+      onMouseEnter={() => setShowMeaning(true)}
+      onMouseLeave={() => setShowMeaning(false)}
+      onFocus={() => setShowMeaning(true)}
+      onBlur={() => setShowMeaning(false)}
+      onClick={() => setShowMeaning((value) => !value)}
+      aria-label="Namaskara, which means hello"
+      className="mb-5 inline-flex min-h-11 items-center rounded-full bg-[#c2560c] px-5 py-2 text-white shadow-[0_4px_0_#7c3306]"
+    >
+      <span aria-hidden="true">
+        {showMeaning ? (
+          <span className="text-base font-extrabold">
+            Namaskara 🙏 means hello
+          </span>
+        ) : (
+          <span className="font-kannada text-[17px] font-bold">ನಮಸ್ಕಾರ</span>
+        )}
+      </span>
+    </motion.button>
+  );
+}
 
 function TileButton({
   children,
@@ -100,15 +134,6 @@ export default function TranslationScreen({
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-orange-50 px-4 py-8 sm:px-6 lg:px-8">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-16 top-24 h-40 w-40 rotate-12 rounded-[2rem] border-4 border-orange-200/70 bg-orange-100/50"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-10 top-72 h-28 w-28 -rotate-6 rounded-full border-4 border-amber-200/80 bg-amber-100/60"
-      />
-
       <TileButton
         onClick={onOpenHistory}
         tone={historyCount > 0 ? "mint" : "white"}
@@ -152,20 +177,15 @@ export default function TranslationScreen({
           transition={spring}
           className="mb-10 text-center"
         >
-          <motion.p
-            initial={{ opacity: 0, rotate: -2, scale: 0.9 }}
-            animate={{ opacity: 1, rotate: -1.5, scale: 1 }}
-            transition={{ ...spring, delay: 0.08 }}
-            className="mb-4 inline-flex rotate-[-1.5deg] items-center gap-2 rounded-2xl border-2 border-b-4 border-stone-800 bg-white px-4 py-2 text-sm font-extrabold text-stone-800"
-          >
-            Street Kannada, unlocked
-          </motion.p>
-          <h1 className="text-4xl font-black tracking-tight text-stone-900 sm:text-5xl">
+          <NamaskaraPill />
+          <h1 className="font-display text-5xl font-semibold tracking-tight text-[#3b2a20] sm:text-7xl">
             Kannada Gothu
           </h1>
-          <p className="mx-auto mt-3 max-w-md text-base font-semibold text-stone-600 sm:text-lg">
-            Type English. Get Bangalore street speech you can actually say out
-            loud.
+          <p className="mt-3 font-display text-xl font-medium text-[#7a6253] sm:text-[26px]">
+            Type English.{" "}
+            <span className="font-semibold text-[#c2560c]">
+              Speak Bangalore.
+            </span>
           </p>
         </motion.header>
 
@@ -180,27 +200,41 @@ export default function TranslationScreen({
             htmlFor="english-input"
             className="mb-3 block text-left text-sm font-extrabold text-stone-800"
           >
-            English phrase
+            What do you want to say?
           </label>
           <textarea
             id="english-input"
             value={englishText}
             onChange={(event) => setEnglishText(event.target.value)}
             maxLength={300}
-            placeholder='Try: "stop the auto little ahead" or "one dosa (pan wala)"'
-            rows={4}
+            placeholder="Type an English phrase…"
+            rows={3}
             className="w-full resize-none rounded-2xl border-2 border-stone-800 bg-orange-50/60 px-4 py-3 text-base font-semibold text-stone-900 outline-none placeholder:font-medium placeholder:text-stone-400 focus:bg-white focus:ring-4 focus:ring-orange-200"
           />
 
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-h-6 items-center gap-2 text-sm font-bold text-stone-500">
-              {loading && (
-                <>
-                  <SpinnerGap className="h-5 w-5 animate-spin text-orange-500" />
-                  <span>Cooking the street version…</span>
-                </>
-              )}
-            </div>
+            {loading ? (
+              <div className="flex min-h-10 items-center gap-2 text-sm font-bold text-stone-500">
+                <SpinnerGap className="h-5 w-5 animate-spin text-orange-500" />
+                <span>Cooking the street version…</span>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13px] font-extrabold text-[#7a6253]">
+                  Try:
+                </span>
+                {examplePhrases.map((phrase) => (
+                  <button
+                    key={phrase}
+                    type="button"
+                    onClick={() => setEnglishText(phrase)}
+                    className="min-h-10 rounded-full bg-orange-50 px-3.5 py-2 text-sm font-extrabold text-[#5c4535] transition-colors hover:bg-orange-100"
+                  >
+                    {phrase}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <TileButton
               type="submit"
