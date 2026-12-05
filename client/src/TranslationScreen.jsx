@@ -186,6 +186,7 @@ export default function TranslationScreen({
             id="english-input"
             value={englishText}
             onChange={(event) => setEnglishText(event.target.value)}
+            maxLength={300}
             placeholder='Try: "stop the auto little ahead" or "one dosa (pan wala)"'
             rows={4}
             className="w-full resize-none rounded-2xl border-2 border-stone-800 bg-orange-50/60 px-4 py-3 text-base font-semibold text-stone-900 outline-none placeholder:font-medium placeholder:text-stone-400 focus:bg-white focus:ring-4 focus:ring-orange-200"
