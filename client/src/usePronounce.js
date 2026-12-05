@@ -65,7 +65,9 @@ async function fetchAudioBlob(text) {
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.error || "Could not play pronunciation.");
+    const error = new Error(data.error || "Could not play pronunciation.");
+    error.serverMessage = data.error;
+    throw error;
   }
 
   const bytes = Uint8Array.from(atob(data.audio), (c) => c.charCodeAt(0));
@@ -116,9 +118,11 @@ export function usePronounce() {
         audio.onerror = () => stop();
 
         await audio.play();
-      } catch {
+      } catch (err) {
         stop();
-        throw new Error("Could not play pronunciation.");
+        throw new Error(err?.serverMessage || "Could not play pronunciation.", {
+          cause: err,
+        });
       }
     },
     [speakingId, stop]

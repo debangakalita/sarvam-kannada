@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import rateLimit from "express-rate-limit";
 import dotenv from "dotenv";
 import axios from "axios";
 import path from "path";
@@ -541,18 +542,96 @@ function pickTranslation(breakdownData, sarvamTranslation) {
 const app = express();
 const PORT = process.env.PORT || 5001;
 
-app.use(cors());
-app.use(express.json());
+// --- Abuse protection -------------------------------------------------------
+// Every request to /api/translate, /api/refine and /api/speak spends Sarvam or
+// Gemini credits, so cap input size and requests per visitor before launch.
 
-app.post("/api/translate", async (req, res) => {
+const MAX_INPUT_CHARS = 300; // English phrase typed by the user
+const MAX_KANNADA_CHARS = 600; // Romanized Kannada can run longer than the English
+
+const isProduction = process.env.NODE_ENV === "production";
+
+// Render (and most hosts) sit behind one proxy hop; this makes req.ip the real
+// visitor IP instead of the load balancer, so rate limits are per person.
+app.set("trust proxy", Number(process.env.TRUST_PROXY_HOPS ?? 1));
+
+// In production the React app is served from this same server, so browsers make
+// same-origin requests and need no CORS at all. Only origins listed in
+// ALLOWED_ORIGINS (comma separated, e.g. https://kannadagothu.com) may call the
+// API cross-origin. In development every origin is allowed for convenience.
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || !isProduction || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+  })
+);
+
+app.use(express.json({ limit: "10kb" }));
+
+function limiter({ windowMs, limit, message }) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: { error: message },
+  });
+}
+
+const BURST_MESSAGE =
+  "Whoa, slow down Anna! You're going a bit fast. Please wait a minute and try again.";
+const DAILY_MESSAGE =
+  "You've hit today's free limit. Come back tomorrow for more Kannada!";
+
+// Separate per-route buckets: one translation triggers one /translate, up to
+// three /refine retries, and a handful of /speak taps for words.
+const translateLimits = [
+  limiter({ windowMs: 60_000, limit: 15, message: BURST_MESSAGE }),
+  limiter({ windowMs: 24 * 60 * 60_000, limit: 200, message: DAILY_MESSAGE }),
+];
+const refineLimits = [
+  limiter({ windowMs: 60_000, limit: 45, message: BURST_MESSAGE }),
+  limiter({ windowMs: 24 * 60 * 60_000, limit: 600, message: DAILY_MESSAGE }),
+];
+const speakLimits = [
+  limiter({ windowMs: 60_000, limit: 30, message: BURST_MESSAGE }),
+  limiter({ windowMs: 24 * 60 * 60_000, limit: 400, message: DAILY_MESSAGE }),
+];
+
+function tooLong(res, maxChars) {
+  return res.status(413).json({
+    error: `That's a bit long. Please keep it under ${maxChars} characters.`,
+  });
+}
+
+// Shown to visitors when Sarvam rejects our key or we're out of credits.
+// The real reason goes to the server log only.
+const SERVICE_UNAVAILABLE_MESSAGE =
+  "Translation is taking a short break right now. Please try again in a little while.";
+
+app.post("/api/translate", translateLimits, async (req, res) => {
   const { englishText } = req.body;
 
   if (!englishText || typeof englishText !== "string" || !englishText.trim()) {
     return res.status(400).json({ error: "englishText is required." });
   }
 
+  if (englishText.trim().length > MAX_INPUT_CHARS) {
+    return tooLong(res, MAX_INPUT_CHARS);
+  }
+
   if (!process.env.SARVAM_API_KEY) {
-    return res.status(500).json({ error: "SARVAM_API_KEY is not configured." });
+    console.error("SARVAM_API_KEY is not configured.");
+    return res.status(503).json({ error: SERVICE_UNAVAILABLE_MESSAGE });
   }
 
   try {
@@ -571,17 +650,25 @@ app.post("/api/translate", async (req, res) => {
 
     if (status === 403) {
       console.error("Sarvam auth failed:", message, sarvamError?.code || "");
-      return res.status(403).json({
-        error:
-          "Sarvam rejected the API key (403). Update SARVAM_API_KEY in server/.env from https://dashboard.sarvam.ai/ then restart the server.",
-      });
+      console.error(
+        "Sarvam rejected the API key (403). Update SARVAM_API_KEY from https://dashboard.sarvam.ai/ and restart."
+      );
+      return res.status(503).json({ error: SERVICE_UNAVAILABLE_MESSAGE });
     }
 
-    return res.status(status).json({ error: message });
+    if (status === 429) {
+      console.error("Sarvam rate limit / quota hit:", message);
+      return res.status(503).json({ error: SERVICE_UNAVAILABLE_MESSAGE });
+    }
+
+    console.error("Sarvam translate failed:", status, message);
+    return res
+      .status(status >= 500 ? 502 : status)
+      .json({ error: "Couldn't translate that right now. Please try again." });
   }
 });
 
-app.post("/api/refine", async (req, res) => {
+app.post("/api/refine", refineLimits, async (req, res) => {
   const { englishText, sarvamTranslation } = req.body;
 
   if (
@@ -595,6 +682,13 @@ app.post("/api/refine", async (req, res) => {
     return res
       .status(400)
       .json({ error: "englishText and sarvamTranslation are required." });
+  }
+
+  if (
+    englishText.trim().length > MAX_INPUT_CHARS ||
+    sarvamTranslation.trim().length > MAX_KANNADA_CHARS
+  ) {
+    return tooLong(res, MAX_INPUT_CHARS);
   }
 
   if (!process.env.GEMINI_API_KEY) {
@@ -661,15 +755,20 @@ app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
-app.post("/api/speak", async (req, res) => {
+app.post("/api/speak", speakLimits, async (req, res) => {
   const { text } = req.body;
 
   if (!text || typeof text !== "string" || !text.trim()) {
     return res.status(400).json({ error: "text is required." });
   }
 
+  if (text.trim().length > MAX_KANNADA_CHARS) {
+    return tooLong(res, MAX_KANNADA_CHARS);
+  }
+
   if (!process.env.SARVAM_API_KEY) {
-    return res.status(500).json({ error: "SARVAM_API_KEY is not configured." });
+    console.error("SARVAM_API_KEY is not configured.");
+    return res.status(503).json({ error: SERVICE_UNAVAILABLE_MESSAGE });
   }
 
   try {
@@ -683,7 +782,13 @@ app.post("/api/speak", async (req, res) => {
       error.message ||
       "Pronunciation failed.";
 
-    return res.status(status).json({ error: message });
+    console.error("Sarvam TTS failed:", status, message);
+    if (status === 401 || status === 403 || status === 429) {
+      return res.status(503).json({ error: SERVICE_UNAVAILABLE_MESSAGE });
+    }
+    return res
+      .status(status >= 500 ? 502 : status)
+      .json({ error: "Couldn't play that pronunciation. Please try again." });
   }
 });
 
