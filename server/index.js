@@ -5,6 +5,7 @@ import axios from "axios";
 import path from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI, Type } from "@google/genai";
+import { cached, createCache, mapWithLimit } from "./cache.js";
 
 dotenv.config();
 
@@ -354,19 +355,13 @@ async function ensureFullBreakdown(breakdown, translation, englishText) {
     (englishText.toLowerCase().match(/[\w']+/g) || []).map((word) => word)
   );
 
-  const ordered = [];
-  for (const word of tokenizeWords(translation)) {
-    const key = word.toLowerCase();
-    if (byKey.has(key)) {
-      ordered.push(byKey.get(key));
-      continue;
-    }
-    const entry = await breakdownEntryForWord(word, englishWords);
-    byKey.set(key, entry);
-    ordered.push(entry);
-  }
-
-  return ordered;
+  // Look up all missing words in parallel (a few at a time so Sarvam doesn't
+  // rate-limit us) instead of one after another. tokenizeWords already
+  // de-duplicates, and results come back in sentence order.
+  return mapWithLimit(tokenizeWords(translation), WORD_LOOKUP_CONCURRENCY, (word) => {
+    const existing = byKey.get(word.toLowerCase());
+    return existing ?? breakdownEntryForWord(word, englishWords);
+  });
 }
 
 const GEMINI_RESPONSE_SCHEMA = {
@@ -389,7 +384,21 @@ const GEMINI_RESPONSE_SCHEMA = {
   required: ["streetTranslation", "words"],
 };
 
-async function translateWithSarvam(englishText) {
+const WORD_LOOKUP_CONCURRENCY = 5;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const translateCache = createCache({ max: 1000, ttlMs: DAY_MS });
+const refineCache = createCache({ max: 1000, ttlMs: DAY_MS });
+const wordCache = createCache({ max: 5000, ttlMs: 7 * DAY_MS });
+// Audio clips are base64 WAV (often 100 KB+), so keep fewer of them.
+const speakCache = createCache({ max: 200, ttlMs: DAY_MS });
+
+const normalizeKey = (text) => text.trim().replace(/\s+/g, " ").toLowerCase();
+
+const translateWithSarvam = cached(translateCache, normalizeKey, translateWithSarvamUncached);
+const translateWordToEnglish = cached(wordCache, normalizeKey, translateWordToEnglishUncached);
+const synthesizeSpeech = cached(speakCache, (text) => text.trim(), synthesizeSpeechUncached);
+
+async function translateWithSarvamUncached(englishText) {
   const sarvamResponse = await axios.post(
     "https://api.sarvam.ai/translate",
     {
@@ -429,7 +438,7 @@ function tokenizeWords(translation) {
   return words;
 }
 
-async function translateWordToEnglish(word) {
+async function translateWordToEnglishUncached(word) {
   const sarvamResponse = await axios.post(
     "https://api.sarvam.ai/translate",
     {
@@ -595,11 +604,23 @@ app.post("/api/refine", async (req, res) => {
     return res.json({ translation: polished, breakdown, source });
   }
 
+  const refineKey = `${normalizeKey(englishText)}\u0000${sarvamTranslation.trim()}`;
+  const cachedRefinement = refineCache.get(refineKey);
+  if (cachedRefinement) {
+    return res.json(cachedRefinement);
+  }
+
   try {
     const result = await buildRefinement(
       englishText.trim(),
       sarvamTranslation.trim()
     );
+
+    // Only cache real Gemini output. If Gemini failed and we fell back to rules,
+    // let the next request try Gemini again.
+    if (result.source?.startsWith("gemini")) {
+      refineCache.set(refineKey, result);
+    }
 
     return res.json(result);
   } catch (error) {
@@ -610,6 +631,31 @@ app.post("/api/refine", async (req, res) => {
     return res.json({ translation: polished, breakdown, source: "rules" });
   }
 });
+
+async function synthesizeSpeechUncached(text) {
+  const ttsResponse = await axios.post(
+    "https://api.sarvam.ai/text-to-speech",
+    {
+      text,
+      target_language_code: "kn-IN",
+      model: "bulbul:v3",
+      speaker: "shreya",
+      pace: 0.92,
+    },
+    {
+      headers: {
+        "api-subscription-key": process.env.SARVAM_API_KEY,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  const audio = ttsResponse.data.audios?.[0];
+  if (!audio) {
+    throw new Error("No audio returned from TTS.");
+  }
+  return audio;
+}
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
@@ -627,29 +673,7 @@ app.post("/api/speak", async (req, res) => {
   }
 
   try {
-    const ttsResponse = await axios.post(
-      "https://api.sarvam.ai/text-to-speech",
-      {
-        text: text.trim(),
-        target_language_code: "kn-IN",
-        model: "bulbul:v3",
-        speaker: "shreya",
-        pace: 0.92,
-      },
-      {
-        headers: {
-          "api-subscription-key": process.env.SARVAM_API_KEY,
-          "Content-Type": "application/json",
-        },
-      }
-    );
-
-    const audio = ttsResponse.data.audios?.[0];
-
-    if (!audio) {
-      return res.status(500).json({ error: "No audio returned from TTS." });
-    }
-
+    const audio = await synthesizeSpeech(text.trim());
     return res.json({ audio });
   } catch (error) {
     const status = error.response?.status || 500;
@@ -664,7 +688,16 @@ app.post("/api/speak", async (req, res) => {
 });
 
 if (process.env.NODE_ENV === "production") {
-  app.use(express.static(clientDist));
+  // Vite puts content-hashed files in /assets, so browsers can keep them for a
+  // year. index.html must stay fresh so new deploys are picked up.
+  app.use(
+    "/assets",
+    express.static(path.join(clientDist, "assets"), {
+      immutable: true,
+      maxAge: "1y",
+    })
+  );
+  app.use(express.static(clientDist, { maxAge: 0 }));
   app.get("*", (req, res) => {
     res.sendFile(path.join(clientDist, "index.html"));
   });

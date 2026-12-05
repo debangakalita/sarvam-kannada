@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import HistoryScreen from "./HistoryScreen";
 import QuizScreen from "./QuizScreen";
 import StudyListScreen from "./StudyListScreen";
@@ -6,6 +6,10 @@ import TranslationScreen from "./TranslationScreen";
 import { useFavorites } from "./useFavorites";
 import { useHistory } from "./useHistory";
 import { usePronounce } from "./usePronounce";
+import {
+  getCachedTranslation,
+  setCachedTranslation,
+} from "./translationCache";
 
 export default function App() {
   const [page, setPage] = useState("home");
@@ -22,6 +26,12 @@ export default function App() {
     useFavorites();
   const { history, addHistory, updateHistory, removeHistory } = useHistory();
   const { speak, speakingId } = usePronounce();
+
+  // Wake the server as soon as the page opens, so it is warm by the time the
+  // user finishes typing (matters most if the API is hosted separately).
+  useEffect(() => {
+    fetch("/api/health").catch(() => {});
+  }, []);
 
   async function handleSpeak(text, speakId) {
     try {
@@ -71,6 +81,11 @@ export default function App() {
             };
             setResult(nextResult);
             setBreakdownError(false);
+            // Rules-only results mean Gemini was busy; don't keep those so a
+            // later attempt can get the better Gemini version.
+            if (refineData.source?.startsWith("gemini")) {
+              setCachedTranslation(trimmedEnglish, nextResult);
+            }
             updateHistory(lastHistoryIdRef.current, {
               translation: nextResult.translation,
               breakdown: nextResult.breakdown,
@@ -105,6 +120,19 @@ export default function App() {
 
     const requestId = ++translateRequestId.current;
     const trimmedEnglish = englishText.trim();
+
+    const cachedResult = getCachedTranslation(trimmedEnglish);
+    if (cachedResult) {
+      setResult(cachedResult);
+      const historyEntry = addHistory({
+        englishText: trimmedEnglish,
+        translation: cachedResult.translation,
+        breakdown: cachedResult.breakdown,
+      });
+      lastHistoryIdRef.current = historyEntry.id;
+      setLoading(false);
+      return;
+    }
 
     try {
       const response = await fetch("/api/translate", {
