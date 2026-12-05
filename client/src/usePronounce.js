@@ -29,6 +29,8 @@ export function usePronounce() {
       stop();
       setSpeakingId(id);
 
+      let serverMessage = "";
+
       try {
         const response = await fetch("/api/speak", {
           method: "POST",
@@ -39,6 +41,7 @@ export function usePronounce() {
         const data = await response.json();
 
         if (!response.ok) {
+          serverMessage = data.error;
           throw new Error(data.error || "Could not play pronunciation.");
         }
 
@@ -56,7 +59,7 @@ export function usePronounce() {
         await audio.play();
       } catch {
         stop();
-        throw new Error("Could not play pronunciation.");
+        throw new Error(serverMessage || "Could not play pronunciation.");
       }
     },
     [speakingId, stop]
