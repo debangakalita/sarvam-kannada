@@ -132,7 +132,7 @@ export default function TranslationScreen({
   const isSpeakingPhrase = speakingId === "live-result-phrase";
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-orange-50 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-orange-50 px-4 pt-8 pb-5 sm:px-6 lg:px-8">
       <TileButton
         onClick={onOpenHistory}
         tone={historyCount > 0 ? "mint" : "white"}
@@ -169,7 +169,7 @@ export default function TranslationScreen({
         </span>
       </TileButton>
 
-      <div className="relative mx-auto max-w-2xl">
+      <div className="relative mx-auto w-full max-w-2xl">
         <motion.header
           initial={{ opacity: 0, y: -18 }}
           animate={{ opacity: 1, y: 0 }}
@@ -435,6 +435,10 @@ export default function TranslationScreen({
           )}
         </AnimatePresence>
       </div>
+
+      <footer className="mx-auto mt-auto w-full max-w-2xl pt-8 text-center text-[13px] font-bold text-[#806c5e]">
+        Street Kannada, not textbook Kannada.
+      </footer>
     </div>
   );
 }
