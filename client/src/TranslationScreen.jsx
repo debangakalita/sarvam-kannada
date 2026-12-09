@@ -43,9 +43,12 @@ function NamaskaraPill() {
       animate={{ opacity: 1, rotate: -2, scale: 1 }}
       whileHover={{ rotate: 0, scale: 1.04 }}
       transition={{ ...spring, delay: 0.08 }}
-      onMouseEnter={() => setShowMeaning(true)}
-      onMouseLeave={() => setShowMeaning(false)}
-      onFocus={() => setShowMeaning(true)}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse") setShowMeaning(true);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse") setShowMeaning(false);
+      }}
       onBlur={() => setShowMeaning(false)}
       onClick={() => setShowMeaning((value) => !value)}
       aria-label="Namaskara, which means hello"
