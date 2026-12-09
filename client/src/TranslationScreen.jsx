@@ -56,9 +56,7 @@ function NamaskaraPill() {
     >
       <span aria-hidden="true">
         {showMeaning ? (
-          <span className="text-base font-extrabold">
-            Namaskara 🙏 means hello
-          </span>
+          <span className="text-base font-extrabold">Namaskara 🙏</span>
         ) : (
           <span className="font-kannada text-[17px] font-bold">ನಮಸ್ಕಾರ</span>
         )}
