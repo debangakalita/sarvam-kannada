@@ -76,7 +76,7 @@ function TileButton({
 }) {
   const tones = {
     orange:
-      "border-orange-700 bg-orange-500 text-white hover:bg-orange-400 disabled:border-orange-300 disabled:bg-orange-200",
+      "border-[#9a3412] bg-[#ea580c] text-white hover:bg-[#f06a1d] disabled:border-orange-300 disabled:bg-orange-300",
     white:
       "border-stone-800 bg-white text-stone-900 hover:bg-orange-50 disabled:border-stone-300 disabled:bg-stone-100",
     mint: "border-emerald-800 bg-emerald-100 text-emerald-950 hover:bg-emerald-50",
@@ -133,15 +133,6 @@ export default function TranslationScreen({
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-orange-50 px-4 py-8 sm:px-6 lg:px-8">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-16 top-24 h-40 w-40 rotate-12 rounded-[2rem] border-4 border-orange-200/70 bg-orange-100/50"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-10 top-72 h-28 w-28 -rotate-6 rounded-full border-4 border-amber-200/80 bg-amber-100/60"
-      />
-
       <TileButton
         onClick={onOpenHistory}
         tone={historyCount > 0 ? "mint" : "white"}
@@ -183,7 +174,7 @@ export default function TranslationScreen({
           initial={{ opacity: 0, y: -18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={spring}
-          className="mb-10 text-center"
+          className="mb-10 pt-12 text-center sm:pt-0"
         >
           <NamaskaraPill />
           <h1 className="font-display text-5xl font-semibold tracking-tight text-[#3b2a20] sm:text-7xl">
@@ -214,21 +205,33 @@ export default function TranslationScreen({
             id="english-input"
             value={englishText}
             onChange={(event) => setEnglishText(event.target.value)}
+            onKeyDown={(event) => {
+              // Enter (or the phone keyboard's Go key) translates; Shift+Enter adds a new line.
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing
+              ) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+            enterKeyHint="go"
             maxLength={300}
-            placeholder='Try: "stop the auto little ahead" or "one dosa (pan wala)"'
-            rows={4}
-            className="w-full resize-none rounded-2xl border-2 border-stone-800 bg-orange-50/60 px-4 py-3 text-base font-semibold text-stone-900 outline-none placeholder:font-medium placeholder:text-stone-400 focus:bg-white focus:ring-4 focus:ring-orange-200"
+            placeholder="e.g. Stop the auto a little ahead"
+            rows={3}
+            className="w-full resize-none rounded-2xl border-2 border-stone-800 bg-orange-50/60 px-4 py-3 text-base font-semibold text-stone-900 outline-none placeholder:font-medium placeholder:text-[#8a7768] focus:bg-white focus:ring-4 focus:ring-orange-200"
           />
 
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-h-6 items-center gap-2 text-sm font-bold text-stone-500">
-              {loading && (
-                <>
-                  <SpinnerGap className="h-5 w-5 animate-spin text-orange-500" />
-                  <span>Cooking the street version…</span>
-                </>
-              )}
-            </div>
+            {loading ? (
+              <div className="flex min-h-6 items-center gap-2 text-sm font-bold text-stone-500">
+                <SpinnerGap className="h-5 w-5 animate-spin text-orange-500" />
+                <span>Cooking the street version…</span>
+              </div>
+            ) : (
+              <span className="hidden sm:block" />
+            )}
 
             <TileButton
               type="submit"
