@@ -219,15 +219,6 @@ export default function QuizScreen({
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-orange-50 px-4 py-5 sm:px-6">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-10 top-40 h-28 w-28 rotate-12 rounded-[2rem] border-4 border-orange-200/70 bg-orange-100/50"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-8 bottom-24 h-24 w-24 -rotate-6 rounded-full border-4 border-amber-200/80 bg-amber-100/60"
-      />
-
       <div className="relative mx-auto max-w-lg">
         {!finished && (
           <motion.header
