@@ -77,11 +77,16 @@ OTHER STREET RULES:
 7. FIX WORD ORDER for commands. English "stop the auto a little ahead" => "Swalpa munde auto stop maadi". NEVER add hogi/hogu unless English explicitly says go.
 8. For auto/rickshaw stop requests: use swalpa munde + auto + stop maadi. Do not insert go verbs.
 9. Remove hogi when English is a stop/wait request without go.
+10. "and" is NEVER "mattu" (that is written/textbook Kannada). Say "matte", or just use a comma: "Nange 4 tickets, matte ondu cold drink kodi".
+11. Keep "Nange" (or "Nanage") whenever the English says "give me", "for me", "I want" or "I need". Do not drop who the request is for.
+12. When the English counts things ("one cold drink", "two coffee"), say the count in Kannada: ondu, eradu, mooru, naalku, aidu. Digits written as digits can stay digits. Fixed English phrases locals use as-is, like "one minute", stay English.
+13. Do not leave an English word in place when a short everyday Kannada word is what people say (ondu, illi, alli, eega, ashtu, tumba, swalpa).
 
 BREAKDOWN (words array) — every word in streetTranslation must appear:
 - meaning: short English gloss matching the street sense
 - pronunciation: hyphenated syllables
 Examples: Anna → meaning "Brother / Bro", pronunciation "An-na"; Akka → meaning "Sister", pronunciation "Ak-ka"; Macha → "Buddy / Dude", "Ma-cha"; Eshtu → "How much", "Esh-tu"; maadtini → "I will do / I'm doing", "Maad-ti-ni".
+- Endings joined with a hyphen are their own word: "Bangalore-nalli" → "nalli" meaning "In", "office-ge" → "ge" meaning "To", "illi-inda" → "inda" meaning "From".
 
 FEW-SHOT EXAMPLES:
 English: "Brother, how much to MG Road?"
@@ -103,6 +108,14 @@ words include: {"word":"Macha","meaning":"Buddy / Dude","pronunciation":"Ma-cha"
 English: "Sir, please come"
 streetTranslation: "Saar, banni"
 words include: {"word":"Saar","meaning":"Sir","pronunciation":"Saar"}, {"word":"banni","meaning":"Come","pronunciation":"Ban-ni"}
+
+English: "please give me 4 tickets and one coldrink"
+streetTranslation: "Nange 4 tickets, matte ondu cold drink kodi"
+(NOT "4 tickets mattu one cold drink kodi": mattu is textbook, "one" should be ondu, and "Nange" was dropped.)
+
+English: "nowadays it doesn't rain that much in bangalore"
+streetTranslation: "Ee dinagalu Bangalore-nalli ashtu male baralla"
+words include: {"word":"nalli","meaning":"In","pronunciation":"nal-li"}, {"word":"baralla","meaning":"Doesn't come","pronunciation":"Ba-ral-la"}
 
 English: "hello sir, you are looking very handsome today. i wish you goodluck for the day."
 streetTranslation: "Hello Saar, ivattu tumba handsome kaanstadidira. Nimage good luck anta wish maadtini."
@@ -141,6 +154,7 @@ const STREET_REPLACEMENTS = [
   [/\beshtaguttade\b/gi, "eshtu"],
   [/\beshtu\s+aaguttade\b/gi, "eshtu"],
   [/\bestu\b/gi, "eshtu"],
+  [/\bmattu\b/gi, "matte"],
 ];
 
 const STREET_WORD_GLOSS = {
@@ -163,6 +177,23 @@ const STREET_WORD_GLOSS = {
   maadi: { meaning: "Do / Please do", pronunciation: "Maa-di" },
   maadona: { meaning: "Let's do", pronunciation: "Maa-do-na" },
   beku: { meaning: "Need / Want", pronunciation: "Be-ku" },
+  matte: { meaning: "And / Also", pronunciation: "Mat-te" },
+  ondu: { meaning: "One", pronunciation: "On-du" },
+  nange: { meaning: "To me / For me", pronunciation: "Nan-ge" },
+  nanage: { meaning: "To me / For me", pronunciation: "Na-na-ge" },
+  kodi: { meaning: "Give", pronunciation: "Ko-di" },
+  // Case endings that tokenizeWords splits off hyphenated words
+  // ("Bangalore-nalli" → "nalli"). Looking these up on their own with Sarvam
+  // gives nonsense like "In the good", so gloss them here.
+  nalli: { meaning: "In", pronunciation: "nal-li" },
+  alli: { meaning: "In", pronunciation: "al-li" },
+  dalli: { meaning: "In", pronunciation: "dal-li" },
+  ge: { meaning: "To", pronunciation: "ge" },
+  ige: { meaning: "To", pronunciation: "i-ge" },
+  kke: { meaning: "To / For", pronunciation: "kke" },
+  inda: { meaning: "From", pronunciation: "in-da" },
+  ninda: { meaning: "From", pronunciation: "nin-da" },
+  linda: { meaning: "From", pronunciation: "lin-da" },
 };
 
 function applyStreetReplacements(translation) {
@@ -363,10 +394,27 @@ async function ensureFullBreakdown(breakdown, translation, englishText) {
   // Look up all missing words in parallel (a few at a time so Sarvam doesn't
   // rate-limit us) instead of one after another. tokenizeWords already
   // de-duplicates, and results come back in sentence order.
-  return mapWithLimit(tokenizeWords(translation), WORD_LOOKUP_CONCURRENCY, (word) => {
+  const words = tokenizeWords(translation).filter(
+    (word) => !isPlainEnglishOrNumber(word, englishWords)
+  );
+  const entries = await mapWithLimit(words, WORD_LOOKUP_CONCURRENCY, (word) => {
     const existing = byKey.get(word.toLowerCase());
     return existing ?? breakdownEntryForWord(word, englishWords);
   });
+  // A pill that just repeats the word ("cold: Cold") teaches nothing.
+  return entries.filter((entry) => !glossJustRepeatsWord(entry));
+}
+
+const simplify = (text) => String(text || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+function isPlainEnglishOrNumber(word, englishWords) {
+  if (/^\d+$/.test(word)) return true;
+  if (STREET_WORD_GLOSS[word.toLowerCase()]) return false;
+  return englishWords.has(word.toLowerCase());
+}
+
+function glossJustRepeatsWord(entry) {
+  return simplify(entry.meaning) === simplify(entry.word);
 }
 
 const GEMINI_RESPONSE_SCHEMA = {
@@ -397,7 +445,15 @@ const wordCache = createCache({ max: 5000, ttlMs: 7 * DAY_MS });
 // Audio clips are base64 WAV (often 100 KB+), so keep fewer of them.
 const speakCache = createCache({ max: 200, ttlMs: DAY_MS });
 
-const normalizeKey = (text) => text.trim().replace(/\s+/g, " ").toLowerCase();
+// Phones type curly quotes (doesn’t) where laptops type straight ones
+// (doesn't); treat them as the same sentence so the cache still hits.
+const normalizeKey = (text) =>
+  text
+    .replace(/[\u2018\u2019\u201B\u2032]/g, "'")
+    .replace(/[\u201C\u201D\u201F\u2033]/g, '"')
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
 
 const translateWithSarvam = cached(translateCache, normalizeKey, translateWithSarvamUncached);
 const translateWordToEnglish = cached(wordCache, normalizeKey, translateWordToEnglishUncached);
