@@ -394,27 +394,10 @@ async function ensureFullBreakdown(breakdown, translation, englishText) {
   // Look up all missing words in parallel (a few at a time so Sarvam doesn't
   // rate-limit us) instead of one after another. tokenizeWords already
   // de-duplicates, and results come back in sentence order.
-  const words = tokenizeWords(translation).filter(
-    (word) => !isPlainEnglishOrNumber(word, englishWords)
-  );
-  const entries = await mapWithLimit(words, WORD_LOOKUP_CONCURRENCY, (word) => {
+  return mapWithLimit(tokenizeWords(translation), WORD_LOOKUP_CONCURRENCY, (word) => {
     const existing = byKey.get(word.toLowerCase());
     return existing ?? breakdownEntryForWord(word, englishWords);
   });
-  // A pill that just repeats the word ("cold: Cold") teaches nothing.
-  return entries.filter((entry) => !glossJustRepeatsWord(entry));
-}
-
-const simplify = (text) => String(text || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-
-function isPlainEnglishOrNumber(word, englishWords) {
-  if (/^\d+$/.test(word)) return true;
-  if (STREET_WORD_GLOSS[word.toLowerCase()]) return false;
-  return englishWords.has(word.toLowerCase());
-}
-
-function glossJustRepeatsWord(entry) {
-  return simplify(entry.meaning) === simplify(entry.word);
 }
 
 const GEMINI_RESPONSE_SCHEMA = {
