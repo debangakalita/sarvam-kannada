@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { createId } from "./createId";
 
 const STORAGE_KEY = "translationHistory";
 const MAX_HISTORY = 100;
@@ -31,7 +32,7 @@ export function useHistory() {
 
   const addHistory = useCallback(({ englishText, translation, breakdown }) => {
     const entry = {
-      id: crypto.randomUUID(),
+      id: createId(),
       englishText: englishText.trim(),
       translation,
       breakdown: breakdown || [],
