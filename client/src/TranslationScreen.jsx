@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
@@ -12,6 +12,11 @@ import {
 } from "@phosphor-icons/react";
 
 const spring = { type: "spring", stiffness: 120, damping: 14 };
+
+// How long the header and corner buttons take to fade when the keyboard opens.
+const FADE_MS = 200;
+// How long the input card takes to glide up or down.
+const CARD_GLIDE_MS = 280;
 
 const resultContainer = {
   hidden: { opacity: 0 },
@@ -131,12 +136,168 @@ export default function TranslationScreen({
 }) {
   const isSpeakingPhrase = speakingId === "live-result-phrase";
 
+  // Focus mode: on phones, while the keyboard is up, fade out the header and
+  // corner buttons so only the input card and keyboard are on screen.
+  //  - `typing` drives the fade (opacity + transform only, so it stays smooth).
+  //  - `collapsed` removes the header's space once it has faded, with no
+  //    height animation (animating height is what made it lag on iPhone).
+  const [typing, setTyping] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const inputRef = useRef(null);
+  const timers = useRef([]);
+  const keyboardSeen = useRef(false);
+  // Visible height with no keyboard, measured when the text box gets focus.
+  // (Some iPhone browsers shrink window.innerHeight along with the keyboard,
+  // so we can't compare against that.)
+  const baselineHeight = useRef(window.visualViewport?.height ?? 0);
+
+  const clearTimers = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+  };
+  const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+
+  // The input card glides between its two positions instead of jumping
+  // (a "FLIP" animation: transform only, so it stays smooth on phones).
+  const cardRef = useRef(null);
+  const flipFromTop = useRef(null);
+
+  const rememberCardPosition = () => {
+    const card = cardRef.current;
+    flipFromTop.current = card
+      ? card.getBoundingClientRect().top + window.scrollY
+      : null;
+  };
+
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    const first = flipFromTop.current;
+    flipFromTop.current = null;
+    if (!card || first == null) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const last = card.getBoundingClientRect().top + window.scrollY;
+    const delta = first - last;
+    if (Math.abs(delta) < 1) return;
+    card.style.transition = "none";
+    card.style.transform = `translateY(${delta}px)`;
+    requestAnimationFrame(() => {
+      card.style.transition = `transform ${CARD_GLIDE_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      card.style.transform = "translateY(0)";
+    });
+    const cleanUp = () => {
+      card.style.transition = "";
+      card.style.transform = "";
+    };
+    card.addEventListener("transitionend", cleanUp, { once: true });
+    const fallback = setTimeout(cleanUp, CARD_GLIDE_MS + 100);
+    return () => clearTimeout(fallback);
+  }, [collapsed]);
+
+  // iPhone draws the text cursor itself and doesn't move it along with the
+  // card's glide, so it would show at the old spot and then jump. Hide it
+  // while the card is moving. Set directly on the element (not via React state)
+  // so it takes effect in the very first frame, before React re-renders.
+  const setCaretHidden = (hidden) => {
+    if (inputRef.current) {
+      inputRef.current.style.caretColor = hidden ? "transparent" : "";
+    }
+  };
+  const isPhoneTouch = () =>
+    window.matchMedia("(max-width: 639px)").matches &&
+    window.matchMedia("(pointer: coarse)").matches;
+
+  const enterFocusMode = () => {
+    clearTimers();
+    setTyping(true);
+    setCaretHidden(true);
+    later(() => setCaretHidden(false), FADE_MS + CARD_GLIDE_MS + 60);
+    later(() => {
+      rememberCardPosition();
+      window.scrollTo(0, 0);
+      setCollapsed(true);
+    }, FADE_MS);
+  };
+
+  const exitFocusMode = () => {
+    clearTimers();
+    keyboardSeen.current = false;
+    setCaretHidden(false);
+    rememberCardPosition();
+    // iOS can leave the page scrolled (blank space at the bottom) after the
+    // keyboard closes.
+    window.scrollTo(0, 0);
+    setCollapsed(false);
+    // Fade the header and buttons in while the card glides down.
+    later(() => setTyping(false), 60);
+  };
+
+  useEffect(() => clearTimers, []);
+
+  // iOS's "hide keyboard" button closes the keyboard without blurring the text
+  // box, so also watch the visible viewport: once the keyboard has been open and
+  // then goes away while the box is still focused, blur it to leave focus mode.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return undefined;
+    let lastWidth = viewport.width;
+    const onViewportChange = () => {
+      // Rotation or a big width change: start measuring again.
+      if (Math.abs(viewport.width - lastWidth) > 100) {
+        baselineHeight.current = viewport.height;
+        lastWidth = viewport.width;
+      }
+      baselineHeight.current = Math.max(baselineHeight.current, viewport.height);
+      const keyboardOpen = baselineHeight.current - viewport.height > 150;
+      if (document.activeElement !== inputRef.current) return;
+      if (keyboardOpen) {
+        keyboardSeen.current = true;
+      } else if (keyboardSeen.current) {
+        inputRef.current?.blur();
+      }
+    };
+    viewport.addEventListener("resize", onViewportChange);
+    viewport.addEventListener("scroll", onViewportChange);
+    window.addEventListener("resize", onViewportChange);
+    return () => {
+      viewport.removeEventListener("resize", onViewportChange);
+      viewport.removeEventListener("scroll", onViewportChange);
+      window.removeEventListener("resize", onViewportChange);
+    };
+  }, []);
+
+  const handleInputFocus = () => {
+    if (!isPhoneTouch()) return;
+    keyboardSeen.current = false;
+    baselineHeight.current = Math.max(
+      window.visualViewport?.height ?? 0,
+      window.innerHeight
+    );
+    enterFocusMode();
+  };
+
+  const handleInputBlur = () => {
+    // Small delay so a tap on Translate lands before the layout moves back.
+    clearTimers();
+    later(exitFocusMode, 120);
+  };
+
+  const handleSubmit = (event) => {
+    // Close the keyboard so the result and the header are visible.
+    inputRef.current?.blur();
+    onTranslate(event);
+  };
+
+  const fadeClass = `transition-[opacity,transform] duration-200 ease-out will-change-[opacity,transform] motion-reduce:transition-none ${
+    typing ? "pointer-events-none -translate-y-3 opacity-0" : "translate-y-0 opacity-100"
+  }`;
+
   return (
     <div className="relative flex min-h-dvh flex-col overflow-hidden bg-orange-50 px-4 pt-8 pb-5 sm:px-6 lg:px-8">
+      <div className={`fixed top-4 left-4 z-20 ${fadeClass}`} aria-hidden={typing || undefined}>
       <TileButton
         onClick={onOpenHistory}
         tone={historyCount > 0 ? "mint" : "white"}
-        className="fixed top-4 left-4 z-20 h-12 w-12 !rounded-2xl !px-0"
+        className="h-12 w-12 !rounded-2xl !px-0"
         ariaLabel="View translation history"
       >
         <span className="relative">
@@ -148,11 +309,13 @@ export default function TranslationScreen({
           )}
         </span>
       </TileButton>
+      </div>
 
+      <div className={`fixed top-4 right-4 z-20 ${fadeClass}`} aria-hidden={typing || undefined}>
       <TileButton
         onClick={onOpenSaved}
         tone={favorited || favoritesCount > 0 ? "rose" : "white"}
-        className="fixed top-4 right-4 z-20 h-12 w-12 !rounded-2xl !px-0"
+        className="h-12 w-12 !rounded-2xl !px-0"
         ariaLabel="View saved translations"
       >
         <span className="relative">
@@ -168,8 +331,13 @@ export default function TranslationScreen({
           )}
         </span>
       </TileButton>
+      </div>
 
       <div className="relative mx-auto w-full max-w-2xl">
+        <div
+          className={`${fadeClass} ${collapsed ? "hidden" : ""}`}
+          aria-hidden={typing || undefined}
+        >
         <motion.header
           initial={{ opacity: 0, y: -18 }}
           animate={{ opacity: 1, y: 0 }}
@@ -187,9 +355,11 @@ export default function TranslationScreen({
             </span>
           </p>
         </motion.header>
+        </div>
 
+        <div ref={cardRef}>
         <motion.form
-          onSubmit={onTranslate}
+          onSubmit={handleSubmit}
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...spring, delay: 0.12 }}
@@ -203,6 +373,14 @@ export default function TranslationScreen({
           </label>
           <textarea
             id="english-input"
+            ref={inputRef}
+            onPointerDown={() => {
+              if (isPhoneTouch() && document.activeElement !== inputRef.current) {
+                setCaretHidden(true);
+              }
+            }}
+            onFocus={handleInputFocus}
+            onBlur={handleInputBlur}
             value={englishText}
             onChange={(event) => setEnglishText(event.target.value)}
             onKeyDown={(event) => {
@@ -263,6 +441,7 @@ export default function TranslationScreen({
             </motion.p>
           )}
         </motion.form>
+        </div>
 
         <AnimatePresence mode="wait">
           {result && (
@@ -436,7 +615,11 @@ export default function TranslationScreen({
         </AnimatePresence>
       </div>
 
-      <footer className="mx-auto mt-auto w-full max-w-2xl pt-8 text-center text-[13px] font-bold text-[#806c5e]">
+      {/* Pinned to the bottom of the screen; hidden while typing. */}
+      <footer
+        className={`mx-auto mt-auto w-full max-w-2xl pt-8 text-center text-[13px] font-bold text-[#806c5e] transition-opacity duration-200 ${typing ? "opacity-0" : "opacity-100"}`}
+        aria-hidden={typing || undefined}
+      >
         Street Kannada, not textbook Kannada.
       </footer>
     </div>
