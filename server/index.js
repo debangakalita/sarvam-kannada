@@ -15,11 +15,15 @@ const clientDist = path.join(__dirname, "../client/dist");
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-const GEMINI_MODELS = [
-  "gemini-3.6-flash",
-  "gemini-2.5-flash",
-  "gemini-3.5-flash-lite",
-];
+// Fastest first. In a 12-sentence test, gemini-2.5-flash matched gemini-3.6-flash
+// on quality but answered in ~5s instead of ~75s (3.6 "thinks" before replying),
+// so 3.6 is no longer in the chain.
+const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite"];
+
+// Each model except the last gets this long before we move on to the next one,
+// so a slow or overloaded model never leaves someone waiting. gemini-2.5-flash
+// averages ~6s, so 10s lets it answer almost every time.
+const GEMINI_MODEL_TIMEOUT_MS = 10000;
 
 const GEMINI_SYSTEM_INSTRUCTION = `You are a native Bangalorean translator for "Kannada Gothu", specialized in Bangalore Auto/Street & Casual Kanglish. Sarvam AI gives a first draft in Romanized Kannada — rewrite it into what locals actually say out loud. You are NOT a dictionary. You are a street-speech editor.
 
@@ -507,20 +511,33 @@ Sarvam draft (fix if stiff/literal): "${sarvamTranslation}"`;
     responseSchema: GEMINI_RESPONSE_SCHEMA,
   };
 
-  const request = (model) =>
-    ai.models.generateContent({ model, contents, config }).then((response) => {
-      return JSON.parse(response.text);
-    });
+  const request = (model, timeoutMs) =>
+    ai.models
+      .generateContent({
+        model,
+        contents,
+        config: timeoutMs
+          ? { ...config, abortSignal: AbortSignal.timeout(timeoutMs) }
+          : config,
+      })
+      .then((response) => {
+        return JSON.parse(response.text);
+      });
 
   // Sequential only — parallel Promise.any burns free-tier quota on every model at once.
   let lastError = null;
-  for (const model of GEMINI_MODELS) {
+  for (const [index, model] of GEMINI_MODELS.entries()) {
+    const isLastModel = index === GEMINI_MODELS.length - 1;
     try {
-      return await request(model);
+      return await request(model, isLastModel ? null : GEMINI_MODEL_TIMEOUT_MS);
     } catch (error) {
       lastError = error;
       const message = error?.message || String(error);
-      console.warn(`Gemini model ${model} failed:`, message);
+      const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
+      console.warn(
+        `Gemini model ${model} ${timedOut ? `timed out after ${GEMINI_MODEL_TIMEOUT_MS / 1000}s` : "failed:"}`,
+        timedOut ? "" : message
+      );
       if (/429|RESOURCE_EXHAUSTED|quota/i.test(message)) {
         await new Promise((resolve) => setTimeout(resolve, 2500));
       }
