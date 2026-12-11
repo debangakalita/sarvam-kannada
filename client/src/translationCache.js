@@ -5,8 +5,14 @@ const STORAGE_KEY = "translationCache:v1";
 const MAX_ENTRIES = 200;
 const TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+// Phones type curly quotes (doesn’t) where laptops type straight ones.
 function normalize(text) {
-  return text.trim().replace(/\s+/g, " ").toLowerCase();
+  return text
+    .replace(/[\u2018\u2019\u201B\u2032]/g, "'")
+    .replace(/[\u201C\u201D\u201F\u2033]/g, '"')
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
 }
 
 function load() {

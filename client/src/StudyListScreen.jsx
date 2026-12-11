@@ -247,15 +247,6 @@ export default function StudyListScreen({
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-orange-50 px-4 py-8 sm:px-6 lg:px-8">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-12 top-20 h-36 w-36 -rotate-12 rounded-[2rem] border-4 border-amber-200/80 bg-amber-100/50"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-10 bottom-32 h-24 w-24 rotate-6 rounded-full border-4 border-orange-200/70 bg-orange-100/60"
-      />
-
       <TileButton
         tone="white"
         onClick={onBack}

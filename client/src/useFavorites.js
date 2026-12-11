@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { createId } from "./createId";
 
 const STORAGE_KEY = "sarvam-kannada-favorites";
 const MAX_FAVORITES = 100;
@@ -51,7 +52,7 @@ export function useFavorites() {
         return prev.filter((fav) => fav.id !== existing.id);
       }
       const entry = {
-        id: crypto.randomUUID(),
+        id: createId(),
         englishText: englishText.trim(),
         translation,
         breakdown: breakdown || [],

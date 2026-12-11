@@ -15,11 +15,15 @@ const clientDist = path.join(__dirname, "../client/dist");
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-const GEMINI_MODELS = [
-  "gemini-3.6-flash",
-  "gemini-2.5-flash",
-  "gemini-3.5-flash-lite",
-];
+// Fastest first. In a 12-sentence test, gemini-2.5-flash matched gemini-3.6-flash
+// on quality but answered in ~5s instead of ~75s (3.6 "thinks" before replying),
+// so 3.6 is no longer in the chain.
+const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite"];
+
+// Each model except the last gets this long before we move on to the next one,
+// so a slow or overloaded model never leaves someone waiting. gemini-2.5-flash
+// averages ~6s, so 10s lets it answer almost every time.
+const GEMINI_MODEL_TIMEOUT_MS = 10000;
 
 const GEMINI_SYSTEM_INSTRUCTION = `You are a native Bangalorean translator for "Kannada Gothu", specialized in Bangalore Auto/Street & Casual Kanglish. Sarvam AI gives a first draft in Romanized Kannada — rewrite it into what locals actually say out loud. You are NOT a dictionary. You are a street-speech editor.
 
@@ -73,11 +77,16 @@ OTHER STREET RULES:
 7. FIX WORD ORDER for commands. English "stop the auto a little ahead" => "Swalpa munde auto stop maadi". NEVER add hogi/hogu unless English explicitly says go.
 8. For auto/rickshaw stop requests: use swalpa munde + auto + stop maadi. Do not insert go verbs.
 9. Remove hogi when English is a stop/wait request without go.
+10. "and" is NEVER "mattu" (that is written/textbook Kannada). Say "matte", or just use a comma: "Nange 4 tickets, matte ondu cold drink kodi".
+11. Keep "Nange" (or "Nanage") whenever the English says "give me", "for me", "I want" or "I need". Do not drop who the request is for.
+12. When the English counts things ("one cold drink", "two coffee"), say the count in Kannada: ondu, eradu, mooru, naalku, aidu. Digits written as digits can stay digits. Fixed English phrases locals use as-is, like "one minute", stay English.
+13. Do not leave an English word in place when a short everyday Kannada word is what people say (ondu, illi, alli, eega, ashtu, tumba, swalpa).
 
 BREAKDOWN (words array) — every word in streetTranslation must appear:
 - meaning: short English gloss matching the street sense
 - pronunciation: hyphenated syllables
 Examples: Anna → meaning "Brother / Bro", pronunciation "An-na"; Akka → meaning "Sister", pronunciation "Ak-ka"; Macha → "Buddy / Dude", "Ma-cha"; Eshtu → "How much", "Esh-tu"; maadtini → "I will do / I'm doing", "Maad-ti-ni".
+- Endings joined with a hyphen are their own word: "Bangalore-nalli" → "nalli" meaning "In", "office-ge" → "ge" meaning "To", "illi-inda" → "inda" meaning "From".
 
 FEW-SHOT EXAMPLES:
 English: "Brother, how much to MG Road?"
@@ -99,6 +108,14 @@ words include: {"word":"Macha","meaning":"Buddy / Dude","pronunciation":"Ma-cha"
 English: "Sir, please come"
 streetTranslation: "Saar, banni"
 words include: {"word":"Saar","meaning":"Sir","pronunciation":"Saar"}, {"word":"banni","meaning":"Come","pronunciation":"Ban-ni"}
+
+English: "please give me 4 tickets and one coldrink"
+streetTranslation: "Nange 4 tickets, matte ondu cold drink kodi"
+(NOT "4 tickets mattu one cold drink kodi": mattu is textbook, "one" should be ondu, and "Nange" was dropped.)
+
+English: "nowadays it doesn't rain that much in bangalore"
+streetTranslation: "Ee dinagalu Bangalore-nalli ashtu male baralla"
+words include: {"word":"nalli","meaning":"In","pronunciation":"nal-li"}, {"word":"baralla","meaning":"Doesn't come","pronunciation":"Ba-ral-la"}
 
 English: "hello sir, you are looking very handsome today. i wish you goodluck for the day."
 streetTranslation: "Hello Saar, ivattu tumba handsome kaanstadidira. Nimage good luck anta wish maadtini."
@@ -137,6 +154,7 @@ const STREET_REPLACEMENTS = [
   [/\beshtaguttade\b/gi, "eshtu"],
   [/\beshtu\s+aaguttade\b/gi, "eshtu"],
   [/\bestu\b/gi, "eshtu"],
+  [/\bmattu\b/gi, "matte"],
 ];
 
 const STREET_WORD_GLOSS = {
@@ -159,6 +177,23 @@ const STREET_WORD_GLOSS = {
   maadi: { meaning: "Do / Please do", pronunciation: "Maa-di" },
   maadona: { meaning: "Let's do", pronunciation: "Maa-do-na" },
   beku: { meaning: "Need / Want", pronunciation: "Be-ku" },
+  matte: { meaning: "And / Also", pronunciation: "Mat-te" },
+  ondu: { meaning: "One", pronunciation: "On-du" },
+  nange: { meaning: "To me / For me", pronunciation: "Nan-ge" },
+  nanage: { meaning: "To me / For me", pronunciation: "Na-na-ge" },
+  kodi: { meaning: "Give", pronunciation: "Ko-di" },
+  // Case endings that tokenizeWords splits off hyphenated words
+  // ("Bangalore-nalli" → "nalli"). Looking these up on their own with Sarvam
+  // gives nonsense like "In the good", so gloss them here.
+  nalli: { meaning: "In", pronunciation: "nal-li" },
+  alli: { meaning: "In", pronunciation: "al-li" },
+  dalli: { meaning: "In", pronunciation: "dal-li" },
+  ge: { meaning: "To", pronunciation: "ge" },
+  ige: { meaning: "To", pronunciation: "i-ge" },
+  kke: { meaning: "To / For", pronunciation: "kke" },
+  inda: { meaning: "From", pronunciation: "in-da" },
+  ninda: { meaning: "From", pronunciation: "nin-da" },
+  linda: { meaning: "From", pronunciation: "lin-da" },
 };
 
 function applyStreetReplacements(translation) {
@@ -393,7 +428,15 @@ const wordCache = createCache({ max: 5000, ttlMs: 7 * DAY_MS });
 // Audio clips are base64 WAV (often 100 KB+), so keep fewer of them.
 const speakCache = createCache({ max: 200, ttlMs: DAY_MS });
 
-const normalizeKey = (text) => text.trim().replace(/\s+/g, " ").toLowerCase();
+// Phones type curly quotes (doesn’t) where laptops type straight ones
+// (doesn't); treat them as the same sentence so the cache still hits.
+const normalizeKey = (text) =>
+  text
+    .replace(/[\u2018\u2019\u201B\u2032]/g, "'")
+    .replace(/[\u201C\u201D\u201F\u2033]/g, '"')
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
 
 const translateWithSarvam = cached(translateCache, normalizeKey, translateWithSarvamUncached);
 const translateWordToEnglish = cached(wordCache, normalizeKey, translateWordToEnglishUncached);
@@ -507,20 +550,33 @@ Sarvam draft (fix if stiff/literal): "${sarvamTranslation}"`;
     responseSchema: GEMINI_RESPONSE_SCHEMA,
   };
 
-  const request = (model) =>
-    ai.models.generateContent({ model, contents, config }).then((response) => {
-      return JSON.parse(response.text);
-    });
+  const request = (model, timeoutMs) =>
+    ai.models
+      .generateContent({
+        model,
+        contents,
+        config: timeoutMs
+          ? { ...config, abortSignal: AbortSignal.timeout(timeoutMs) }
+          : config,
+      })
+      .then((response) => {
+        return JSON.parse(response.text);
+      });
 
   // Sequential only — parallel Promise.any burns free-tier quota on every model at once.
   let lastError = null;
-  for (const model of GEMINI_MODELS) {
+  for (const [index, model] of GEMINI_MODELS.entries()) {
+    const isLastModel = index === GEMINI_MODELS.length - 1;
     try {
-      return await request(model);
+      return await request(model, isLastModel ? null : GEMINI_MODEL_TIMEOUT_MS);
     } catch (error) {
       lastError = error;
       const message = error?.message || String(error);
-      console.warn(`Gemini model ${model} failed:`, message);
+      const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
+      console.warn(
+        `Gemini model ${model} ${timedOut ? `timed out after ${GEMINI_MODEL_TIMEOUT_MS / 1000}s` : "failed:"}`,
+        timedOut ? "" : message
+      );
       if (/429|RESOURCE_EXHAUSTED|quota/i.test(message)) {
         await new Promise((resolve) => setTimeout(resolve, 2500));
       }
