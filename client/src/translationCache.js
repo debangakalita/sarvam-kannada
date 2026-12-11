@@ -1,7 +1,7 @@
 // Remembers finished translations (with word breakdown) in localStorage, so a
 // phrase the user has already translated shows up instantly with no API calls.
 
-const STORAGE_KEY = "translationCache:v1";
+const STORAGE_KEY = "translationCache:v2";
 const MAX_ENTRIES = 200;
 const TTL_MS = 7 * 24 * 60 * 60 * 1000;
 

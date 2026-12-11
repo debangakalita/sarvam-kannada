@@ -32,7 +32,7 @@ HIGHEST PRIORITY — KANGLISH OVER TEXTBOOK / LITERAL:
 2. NEVER do word-for-word / literal translations when they sound robotic. Paraphrase into natural spoken intent.
 3. Frequently use English action words + Kannada verb endings — this is how Bangalore speaks:
    - wish maadtini
-   - wait maadi / wait maadtiddeeni
+   - wait maadi / wait maadtidini
    - try maadi / try maadtini
    - stop maadi, check maadi, call maadi, adjust maadi, help maadi
 4. DROP unnecessary English filler when it does not help the spoken sentence. Keep structure loose and highly conversational.
@@ -41,6 +41,14 @@ HIGHEST PRIORITY — KANGLISH OVER TEXTBOOK / LITERAL:
 5. If Sarvam's draft is literal, stiff, or half-textbook, REWRITE freely. Do not preserve awkward Sarvam wording just because it is "already Kannada".
 
 ANTI-LITERAL EXAMPLES (follow the GOOD pattern):
+English: "I will be there in 2 mins. I am in the lift coming down. Please wait."
+streetTranslation: "2 mins-alli alli irtini. Lift-alli kelage bartidini. Swalpa wait maadi."
+words include: {"word":"alli","meaning":"There","pronunciation":"al-li"} (the one standing alone), {"word":"irtini","meaning":"I will be","pronunciation":"ir-ti-ni"}, {"word":"kelage","meaning":"Down","pronunciation":"ke-la-ge"}, {"word":"bartidini","meaning":"I'm coming","pronunciation":"bar-ti-di-ni"}
+(NOT "barpa iddeeni", "kelege", "irteeni" or "mins-nalli".)
+
+English: "I'm going to the office, I'm doing the work"
+streetTranslation: "Office-ge hogtidini, kelsa maadtidini"
+
 English: "hello sir, you are looking very handsome today. i wish you goodluck for the day."
 BAD: "...Day-goskara nimage goodluck" / any day-goskara / dinada-goskara style calque
 GOOD: "Hello Saar, ivattu tumba handsome kaanstadidira. Nimage good luck anta wish maadtini."
@@ -69,7 +77,7 @@ KINSHIP & STREET VOCAB (always map these — never skip them):
 
 OTHER STREET RULES:
 1. REMOVE textbook politeness and formal words: Dayavittu, Dayavitti, Nimma, kripaya, kripayisi, parishilisalu, nillisuviri, mudrisabeku, sahaya, sahodara, sahodari — these are NOT street speech.
-2. KEEP natural Bangalore casual phrasing: hogona, check maadona, stop maadi, idiya, maadtini, maadtiddeeni, tagondu, helidru, beku, anta, kaanstadidira.
+2. KEEP natural Bangalore casual phrasing: hogona, check maadona, stop maadi, idiya, maadtini, maadtidini, bartidini, irtini, tagondu, helidru, beku, anta, kaanstadidira.
 3. KEEP English nouns/verbs in English when locals do: print, cost, stop, check, wait, change, adjust, call, wish, try, good luck, handsome, hello.
 4. Prefer short spoken sentences over textbook grammar.
 5. Only keep Sarvam's streetTranslation EXACTLY when it is already natural Kanglish (Anna/Akka correct, English+maadi verbs, no literal filler). Otherwise rewrite.
@@ -82,11 +90,20 @@ OTHER STREET RULES:
 12. When the English counts things ("one cold drink", "two coffee"), say the count in Kannada: ondu, eradu, mooru, naalku, aidu. Digits written as digits can stay digits. Fixed English phrases locals use as-is, like "one minute", stay English.
 13. Do not leave an English word in place when a short everyday Kannada word is what people say (ondu, illi, alli, eega, ashtu, tumba, swalpa).
 
+SPOKEN BANGALORE VERB FORMS (always use these, never the written or coastal forms):
+- "I'm coming / going / doing / waiting" (present continuous) → bartidini, hogtidini, maadtidini, wait maadtidini, nodtidini.
+  NEVER: barpa iddeeni (coastal), baruttiddene / hoguttiddene / maaduttiddene (written), bartiddeeni.
+- "I will be / come / go / do" → irtini, bartini, hogtini, maadtini.
+  NEVER: irteeni, iruttene, baruttene, hoguttene, maaduttene.
+- Spell the first-person ending "-ini", not "-eeni": maadtidini, bartini, irtini.
+- Directions: kelage (down), mele (up), olage (inside), horage (outside), munde (ahead), hinde (behind). Never "kelege".
+- After an English word or a number, the "in" ending is "-alli", not "-nalli": lift-alli, office-alli, 2 mins-alli, Bangalore-alli.
+
 BREAKDOWN (words array) — every word in streetTranslation must appear:
-- meaning: short English gloss matching the street sense
+- meaning: short English gloss of what the word means IN THIS SENTENCE, not its dictionary sense. The same letters can mean different things: "alli" on its own means "There", while the ending "-alli" means "In".
 - pronunciation: hyphenated syllables
 Examples: Anna → meaning "Brother / Bro", pronunciation "An-na"; Akka → meaning "Sister", pronunciation "Ak-ka"; Macha → "Buddy / Dude", "Ma-cha"; Eshtu → "How much", "Esh-tu"; maadtini → "I will do / I'm doing", "Maad-ti-ni".
-- Endings joined with a hyphen are their own word: "Bangalore-nalli" → "nalli" meaning "In", "office-ge" → "ge" meaning "To", "illi-inda" → "inda" meaning "From".
+- Endings joined with a hyphen are their own word: "Bangalore-alli" → "alli" meaning "In", "office-ge" → "ge" meaning "To", "illi-inda" → "inda" meaning "From".
 
 FEW-SHOT EXAMPLES:
 English: "Brother, how much to MG Road?"
@@ -114,8 +131,16 @@ streetTranslation: "Nange 4 tickets, matte ondu cold drink kodi"
 (NOT "4 tickets mattu one cold drink kodi": mattu is textbook, "one" should be ondu, and "Nange" was dropped.)
 
 English: "nowadays it doesn't rain that much in bangalore"
-streetTranslation: "Ee dinagalu Bangalore-nalli ashtu male baralla"
-words include: {"word":"nalli","meaning":"In","pronunciation":"nal-li"}, {"word":"baralla","meaning":"Doesn't come","pronunciation":"Ba-ral-la"}
+streetTranslation: "Ee dinagalu Bangalore-alli ashtu male baralla"
+words include: {"word":"alli","meaning":"In","pronunciation":"al-li"}, {"word":"baralla","meaning":"Doesn't come","pronunciation":"Ba-ral-la"}
+
+English: "I will be there in 2 mins. I am in the lift coming down. Please wait."
+streetTranslation: "2 mins-alli alli irtini. Lift-alli kelage bartidini. Swalpa wait maadi."
+words include: {"word":"alli","meaning":"There","pronunciation":"al-li"} (the one standing alone), {"word":"irtini","meaning":"I will be","pronunciation":"ir-ti-ni"}, {"word":"kelage","meaning":"Down","pronunciation":"ke-la-ge"}, {"word":"bartidini","meaning":"I'm coming","pronunciation":"bar-ti-di-ni"}
+(NOT "barpa iddeeni", "kelege", "irteeni" or "mins-nalli".)
+
+English: "I'm going to the office, I'm doing the work"
+streetTranslation: "Office-ge hogtidini, kelsa maadtidini"
 
 English: "hello sir, you are looking very handsome today. i wish you goodluck for the day."
 streetTranslation: "Hello Saar, ivattu tumba handsome kaanstadidira. Nimage good luck anta wish maadtini."
@@ -155,6 +180,27 @@ const STREET_REPLACEMENTS = [
   [/\beshtu\s+aaguttade\b/gi, "eshtu"],
   [/\bestu\b/gi, "eshtu"],
   [/\bmattu\b/gi, "matte"],
+  // Present continuous, "I'm coming / going / doing": Bangalore says
+  // bartidini, hogtidini, maadtidini. "barpa iddeeni" is coastal, and
+  // baruttiddene / hoguttiddene are written Kannada.
+  [/\bbarpa\s+idd?e+ni\b/gi, "bartidini"],
+  [/\bbarutt?idd?e+ni\b/gi, "bartidini"],
+  [/\bbarutt?idd?ene\b/gi, "bartidini"],
+  [/\bhogutt?idd?(?:e+ni|ene)\b/gi, "hogtidini"],
+  [/\bmaadutt?idd?(?:e+ni|ene)\b/gi, "maadtidini"],
+  [/\bnodutt?idd?(?:e+ni|ene)\b/gi, "nodtidini"],
+  // Spoken spelling: maadtiddeeni / bartiddeeni → maadtidini / bartidini
+  [/\b(\w+?)tidd?ee+ni\b/gi, "$1tidini"],
+  // "I will …": irtini, bartini, hogtini, maadtini (not irteeni / iruttene)
+  [/\b(\w+?)tee+ni\b/gi, "$1tini"],
+  [/\birutt?ene\b/gi, "irtini"],
+  [/\bbarutt?ene\b/gi, "bartini"],
+  [/\bhogutt?ene\b/gi, "hogtini"],
+  [/\bmaadutt?ene\b/gi, "maadtini"],
+  [/\bkelege\b/gi, "kelage"],
+  // After an English word or a number people say "-alli", not "-nalli":
+  // lift-alli, office-alli, 2 mins-alli, Bangalore-alli.
+  [/\b([A-Za-z0-9]+)-nalli\b/g, "$1-alli"],
 ];
 
 const STREET_WORD_GLOSS = {
@@ -182,11 +228,27 @@ const STREET_WORD_GLOSS = {
   nange: { meaning: "To me / For me", pronunciation: "Nan-ge" },
   nanage: { meaning: "To me / For me", pronunciation: "Na-na-ge" },
   kodi: { meaning: "Give", pronunciation: "Ko-di" },
-  // Case endings that tokenizeWords splits off hyphenated words
-  // ("Bangalore-nalli" → "nalli"). Looking these up on their own with Sarvam
-  // gives nonsense like "In the good", so gloss them here.
-  nalli: { meaning: "In", pronunciation: "nal-li" },
+  // On its own (not joined to a word with a hyphen) "alli" means "there":
+  // "2 mins-alli alli irtini" = "I'll be there in 2 mins".
+  alli: { meaning: "There", pronunciation: "al-li" },
+  // Spoken verb forms people often see glossed oddly by a one-word lookup.
+  irtini: { meaning: "I will be", pronunciation: "ir-ti-ni" },
+  bartini: { meaning: "I will come", pronunciation: "bar-ti-ni" },
+  bartidini: { meaning: "I'm coming", pronunciation: "bar-ti-di-ni" },
+  hogtini: { meaning: "I will go", pronunciation: "hog-ti-ni" },
+  hogtidini: { meaning: "I'm going", pronunciation: "hog-ti-di-ni" },
+  maadtidini: { meaning: "I'm doing", pronunciation: "maad-ti-di-ni" },
+  kelage: { meaning: "Down", pronunciation: "ke-la-ge" },
+  mele: { meaning: "Up / Above", pronunciation: "me-le" },
+};
+
+// Case endings that tokenizeWords splits off hyphenated words
+// ("lift-alli" → "-alli"). They are glossed as endings, separately from the
+// same letters standing alone ("alli" on its own means "there", not "in").
+// Looking these up on their own with Sarvam gives nonsense like "In the good".
+const SUFFIX_GLOSS = {
   alli: { meaning: "In", pronunciation: "al-li" },
+  nalli: { meaning: "In", pronunciation: "nal-li" },
   dalli: { meaning: "In", pronunciation: "dal-li" },
   ge: { meaning: "To", pronunciation: "ge" },
   ige: { meaning: "To", pronunciation: "i-ge" },
@@ -195,6 +257,19 @@ const STREET_WORD_GLOSS = {
   ninda: { meaning: "From", pronunciation: "nin-da" },
   linda: { meaning: "From", pronunciation: "lin-da" },
 };
+
+// Case endings also sometimes come out as separate words ("MG Road ge").
+// Only the unambiguous ones get the ending gloss there; "alli" alone is "there".
+for (const [ending, gloss] of Object.entries(SUFFIX_GLOSS)) {
+  if (ending !== "alli" && !STREET_WORD_GLOSS[ending]) {
+    STREET_WORD_GLOSS[ending] = gloss;
+  }
+}
+
+function glossFor({ word, suffix }) {
+  const key = word.toLowerCase();
+  return (suffix ? SUFFIX_GLOSS[key] : null) ?? STREET_WORD_GLOSS[key];
+}
 
 function applyStreetReplacements(translation) {
   let result = translation;
@@ -329,39 +404,9 @@ function resolveSource(source, sarvamTranslation, polished, rawGeminiTranslation
   return source === "sarvam" ? "sarvam" : source;
 }
 
-function syncBreakdownToTranslation(breakdown, translation) {
-  const translationLower = translation.toLowerCase();
-  const synced = (breakdown || [])
-    .filter((item) => translationLower.includes(item.word.toLowerCase()))
-    .map((item) => {
-      const gloss = STREET_WORD_GLOSS[item.word.toLowerCase()];
-      if (!gloss) return item;
-      return {
-        word: item.word,
-        meaning: gloss.meaning,
-        pronunciation: gloss.pronunciation,
-      };
-    });
-
-  const present = new Set(synced.map((item) => item.word.toLowerCase()));
-  for (const word of tokenizeWords(translation)) {
-    const key = word.toLowerCase();
-    if (present.has(key)) continue;
-    const gloss = STREET_WORD_GLOSS[key];
-    if (!gloss) continue;
-    synced.push({
-      word,
-      meaning: gloss.meaning,
-      pronunciation: gloss.pronunciation,
-    });
-    present.add(key);
-  }
-
-  return synced;
-}
-
-async function breakdownEntryForWord(word, englishWords) {
-  const gloss = STREET_WORD_GLOSS[word.toLowerCase()];
+async function breakdownEntryForWord(token, englishWords, geminiByKey) {
+  const { word } = token;
+  const gloss = glossFor(token);
   if (gloss) {
     return {
       word,
@@ -369,6 +414,10 @@ async function breakdownEntryForWord(word, englishWords) {
       pronunciation: gloss.pronunciation,
     };
   }
+
+  // Gemini saw the whole sentence, so its meaning follows the context.
+  const fromGemini = geminiByKey.get(word.toLowerCase());
+  if (fromGemini) return { ...fromGemini, word };
 
   if (englishWords.has(word.toLowerCase())) {
     return { word, meaning: word, pronunciation: word };
@@ -383,10 +432,12 @@ async function breakdownEntryForWord(word, englishWords) {
 }
 
 async function ensureFullBreakdown(breakdown, translation, englishText) {
-  const synced = syncBreakdownToTranslation(breakdown, translation);
-  const byKey = new Map(
-    synced.map((item) => [item.word.toLowerCase(), item])
-  );
+  const geminiByKey = new Map();
+  for (const item of breakdown || []) {
+    if (!item?.word || !item.meaning) continue;
+    const key = item.word.toLowerCase();
+    if (!geminiByKey.has(key)) geminiByKey.set(key, item);
+  }
   const englishWords = new Set(
     (englishText.toLowerCase().match(/[\w']+/g) || []).map((word) => word)
   );
@@ -394,10 +445,9 @@ async function ensureFullBreakdown(breakdown, translation, englishText) {
   // Look up all missing words in parallel (a few at a time so Sarvam doesn't
   // rate-limit us) instead of one after another. tokenizeWords already
   // de-duplicates, and results come back in sentence order.
-  return mapWithLimit(tokenizeWords(translation), WORD_LOOKUP_CONCURRENCY, (word) => {
-    const existing = byKey.get(word.toLowerCase());
-    return existing ?? breakdownEntryForWord(word, englishWords);
-  });
+  return mapWithLimit(tokenizeWords(translation), WORD_LOOKUP_CONCURRENCY, (token) =>
+    breakdownEntryForWord(token, englishWords, geminiByKey)
+  );
 }
 
 const GEMINI_RESPONSE_SCHEMA = {
@@ -464,6 +514,9 @@ async function translateWithSarvamUncached(englishText) {
   return sarvamResponse.data.translated_text;
 }
 
+// Splits a translation into unique words, in order. A piece joined to the
+// previous word with a hyphen ("lift-alli" → "lift", "-alli") is marked as an
+// ending, so it is kept apart from the same letters used as a word on its own.
 function tokenizeWords(translation) {
   const tokens = translation
     .split(/(\s+|[.,!?;:'"()-])/g)
@@ -471,12 +524,17 @@ function tokenizeWords(translation) {
   const seen = new Set();
   const words = [];
 
+  let previous = "";
+  let beforePrevious = "";
   for (const token of tokens) {
     const word = token.replace(/[^\w']/g, "");
-    const key = word.toLowerCase();
-    if (!key || seen.has(key)) continue;
+    const suffix = previous === "-" && /\w$/.test(beforePrevious);
+    beforePrevious = previous;
+    previous = token;
+    const key = `${suffix ? "-" : ""}${word.toLowerCase()}`;
+    if (!word || seen.has(key)) continue;
     seen.add(key);
-    words.push(word);
+    words.push({ word, suffix });
   }
 
   return words;
@@ -540,7 +598,7 @@ async function buildRefinement(englishText, sarvamTranslation) {
 }
 
 async function refineWithGemini(englishText, sarvamTranslation) {
-  const contents = `Rewrite into natural Bangalore Kanglish (NOT literal word-for-word Kannada). Prefer English action words + Kannada verbs (wish maadtini, wait maadi, try maadi, call maadtini). Drop filler like "for the day" instead of inventing Day-goskara. Kinship: Anna/Akka/Macha — never sahodara/sahodari. Never keep both Anna and Bro together.
+  const contents = `Rewrite into natural Bangalore Kanglish (NOT literal word-for-word Kannada). Prefer English action words + Kannada verbs (wish maadtini, wait maadi, try maadi, call maadtini). Drop filler like "for the day" instead of inventing Day-goskara. Kinship: Anna/Akka/Macha — never sahodara/sahodari. Never keep both Anna and Bro together. Spoken verb forms: bartidini, hogtidini, maadtidini, irtini (never barpa iddeeni, irteeni, -ttiddene). Word meanings must follow this sentence's sense.
 
 English: "${englishText}"
 Sarvam draft (fix if stiff/literal): "${sarvamTranslation}"`;
