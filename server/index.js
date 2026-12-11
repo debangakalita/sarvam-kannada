@@ -231,15 +231,21 @@ const STREET_WORD_GLOSS = {
   // On its own (not joined to a word with a hyphen) "alli" means "there":
   // "2 mins-alli alli irtini" = "I'll be there in 2 mins".
   alli: { meaning: "There", pronunciation: "al-li" },
-  // Spoken verb forms people often see glossed oddly by a one-word lookup.
+  kelage: { meaning: "Down", pronunciation: "ke-la-ge" },
+  mele: { meaning: "Up / Above", pronunciation: "me-le" },
+};
+
+// Spoken verb forms a one-word Sarvam lookup glosses oddly. Used only when
+// Gemini gave no meaning, because its meaning follows the sentence
+// ("wait maadtidini" → "I'm waiting", not "I'm doing").
+const FALLBACK_GLOSS = {
   irtini: { meaning: "I will be", pronunciation: "ir-ti-ni" },
   bartini: { meaning: "I will come", pronunciation: "bar-ti-ni" },
   bartidini: { meaning: "I'm coming", pronunciation: "bar-ti-di-ni" },
   hogtini: { meaning: "I will go", pronunciation: "hog-ti-ni" },
   hogtidini: { meaning: "I'm going", pronunciation: "hog-ti-di-ni" },
+  maadtini: { meaning: "I will do", pronunciation: "maad-ti-ni" },
   maadtidini: { meaning: "I'm doing", pronunciation: "maad-ti-di-ni" },
-  kelage: { meaning: "Down", pronunciation: "ke-la-ge" },
-  mele: { meaning: "Up / Above", pronunciation: "me-le" },
 };
 
 // Case endings that tokenizeWords splits off hyphenated words
@@ -256,6 +262,7 @@ const SUFFIX_GLOSS = {
   inda: { meaning: "From", pronunciation: "in-da" },
   ninda: { meaning: "From", pronunciation: "nin-da" },
   linda: { meaning: "From", pronunciation: "lin-da" },
+  annu: { meaning: "(marks the object)", pronunciation: "an-nu" },
 };
 
 // Case endings also sometimes come out as separate words ("MG Road ge").
@@ -418,6 +425,9 @@ async function breakdownEntryForWord(token, englishWords, geminiByKey) {
   // Gemini saw the whole sentence, so its meaning follows the context.
   const fromGemini = geminiByKey.get(word.toLowerCase());
   if (fromGemini) return { ...fromGemini, word };
+
+  const fallback = FALLBACK_GLOSS[word.toLowerCase()];
+  if (fallback) return { word, ...fallback };
 
   if (englishWords.has(word.toLowerCase())) {
     return { word, meaning: word, pronunciation: word };
